@@ -18,7 +18,7 @@
             <span class="dot"></span> DIRECTORIO ESTUDIANTIL
           </div>
           <h1>Gestión de Alumnos</h1>
-          <p>{{ alumnosFiltrados.length }} alumnos · Administración de estudiantes</p>
+          <p>{{ alumnosFiltrados.length }} {{ alumnosFiltrados.length === 1 ? 'alumno' : 'alumnos' }} · Administración de estudiantes</p>
         </div>
         <div class="header-spacer"></div>
       </div>
@@ -26,7 +26,7 @@
       <!-- TOOLBAR -->
       <div class="toolbar">
         <div class="tabs">
-          <button class="tab active">
+          <button type="button" class="tab active">
             <i class="fas fa-users"></i>
             <span>Todos los alumnos</span>
             <span class="tab-count">{{ alumnos.length }}</span>
@@ -34,7 +34,20 @@
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-primary" @click="abrirFormularioNuevo">
+          <button type="button" class="btn-icon" title="Descargar plantilla" @click="descargarPlantilla">
+            <i class="fas fa-download"></i>
+          </button>
+          <button type="button" class="btn-icon" title="Importar Excel" @click="triggerFileInput">
+            <i class="fas fa-file-arrow-up"></i>
+          </button>
+          <input
+            type="file"
+            ref="fileInputRef"
+            style="display: none"
+            accept=".xlsx, .xls, .csv"
+            @change="procesarArchivoExcel"
+          />
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
             <i class="fas fa-plus"></i> Nuevo alumno
           </button>
         </div>
@@ -49,7 +62,7 @@
           type="text"
           placeholder="Buscar por nombre, correo, matrícula o grupo…"
         />
-        <button v-if="terminoBusqueda" @click="limpiarBusqueda" class="clear-search">
+        <button v-if="terminoBusqueda" type="button" @click="limpiarBusqueda" class="clear-search">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -73,38 +86,43 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="alumno in alumnosPaginados" :key="alumno.id_estudiante">
-              <td>
+            <tr v-for="alumno in alumnosPaginados" :key="alumno.id_estudiante ?? alumno.id">
+              <td data-label="Nombre">
                 <div class="persona">
                   <div class="avatar av-prof">
                     {{ iniciales(alumno) }}
                   </div>
                   <div class="persona-info">
-                    <span class="persona-nombre">{{ alumno.nombre }}</span>
+                    <span class="persona-nombre">{{ nombreCompleto(alumno) }}</span>
                     <span class="persona-titulo">Estudiante activo</span>
                   </div>
                 </div>
               </td>
-              <td>
+              <td data-label="Contacto">
                 <div class="contacto">
-                  <span class="contacto-mail">{{ alumno.correo || '—' }}</span>
+                  <span class="contacto-mail">{{ obtenerCorreo(alumno) || '—' }}</span>
                 </div>
               </td>
-              <td>
+              <td data-label="Matrícula">
                 <span class="chip chip-turno">{{ alumno.matricula || '—' }}</span>
               </td>
-              <td>
+              <td data-label="Grupo">
                 <span class="chip chip-division">
                   <span class="chip-dot"></span>
-                  {{ obtenerNombreGrupo(alumno.id_grupo) }}
+                  {{ obtenerNombreGrupo(alumno.id_grupo ?? alumno.grupo?.id) }}
                 </span>
               </td>
-              <td class="col-acciones">
+              <td data-label="Acciones" class="col-acciones">
                 <div class="acciones">
-                  <button @click="editarAlumno(alumno)" title="Editar">
+                  <button type="button" @click="editarAlumno(alumno)" title="Editar">
                     <i class="fas fa-pen"></i>
                   </button>
-                  <button @click="eliminarAlumno(alumno.id_estudiante)" title="Eliminar" class="danger">
+                  <button
+                    type="button"
+                    @click="eliminarAlumno(alumno.id_estudiante ?? alumno.id)"
+                    title="Eliminar"
+                    class="danger"
+                  >
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -135,6 +153,7 @@
             </label>
 
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === 1"
               @click="paginaActual = 1"
@@ -143,6 +162,7 @@
               <i class="fas fa-angle-double-left"></i>
             </button>
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === 1"
               @click="paginaActual--"
@@ -155,6 +175,7 @@
               <span v-if="p === '...'" class="page-dots">…</span>
               <button
                 v-else
+                type="button"
                 :class="['page-btn', { active: p === paginaActual }]"
                 @click="paginaActual = p"
               >
@@ -163,6 +184,7 @@
             </template>
 
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === totalPaginas"
               @click="paginaActual++"
@@ -171,6 +193,7 @@
               <i class="fas fa-angle-right"></i>
             </button>
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === totalPaginas"
               @click="paginaActual = totalPaginas"
@@ -186,11 +209,22 @@
         <div class="empty-icon">
           <i class="fas fa-inbox"></i>
         </div>
-        <h3>Sin registros aún</h3>
-        <p>No hay alumnos que coincidan con la búsqueda actual.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <h3>{{ terminoBusqueda ? 'Sin coincidencias' : 'Sin registros aún' }}</h3>
+        <p>
+          {{
+            terminoBusqueda
+              ? 'No hay alumnos que coincidan con la búsqueda actual.'
+              : 'Comienza agregando tu primer alumno o importa un archivo de Excel.'
+          }}
+        </p>
+        <div class="empty-actions">
+          <button v-if="terminoBusqueda" type="button" class="btn-secondary" @click="limpiarBusqueda">
+            <i class="fas fa-rotate-left"></i> Limpiar búsqueda
+          </button>
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -200,7 +234,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} alumno</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button type="button" class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -234,6 +268,46 @@
                     {{ g.nombre }}
                   </option>
                 </select>
+              </div>
+
+              <!-- CONTRASEÑA Y NOTA -->
+              <div class="field full-width">
+                <label for="passwordAlumno">
+                  Contraseña {{ modoEdicion ? '(opcional — solo si se va a restablecer)' : '(opcional)' }}
+                </label>
+                <div class="password-input-wrap">
+                  <input
+                    id="passwordAlumno"
+                    v-model="formAlumno.password"
+                    :type="mostrarPassword ? 'text' : 'password'"
+                    :placeholder="
+                      modoEdicion
+                        ? 'Déjala en blanco para mantener la contraseña actual'
+                        : 'Déjala en blanco para asignar la contraseña por defecto'
+                    "
+                    autocomplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    class="btn-eye"
+                    @click="mostrarPassword = !mostrarPassword"
+                    title="Mostrar u ocultar contraseña"
+                  >
+                    <i :class="mostrarPassword ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+                  </button>
+                </div>
+
+                <div class="password-note">
+                  <i class="fas fa-circle-info"></i>
+                  <div>
+                    <strong>Nota:</strong> Todo alumno nuevo registrado desde el dashboard que no
+                    lleve contraseña personalizada recibe la <strong>contraseña por defecto</strong>
+                    configurada en el sistema (verifica con tu backend si es la matrícula o clave
+                    inicial). Si algún alumno olvida su contraseña, el <strong>Administrador</strong>
+                    o <strong>Coordinador</strong> puede editar su registro y escribir aquí una nueva
+                    para cambiársela.
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -270,13 +344,42 @@ const grupos = ref([])
 const mostrarFormulario = ref(false)
 const modoEdicion = ref(false)
 const alumnoEditando = ref(null)
+const mostrarPassword = ref(false)
 const terminoBusqueda = ref('')
 const cargando = ref(false)
 const cargandoAccion = ref(false)
+const fileInputRef = ref(null)
 
 /* ============ PAGINACIÓN ============ */
 const paginaActual = ref(1)
 const porPagina = ref(15)
+
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const escapeHtml = (valor) =>
+  String(valor ?? '')
+    .replace(/&/g, String.fromCharCode(38) + 'amp;')
+    .replace(/</g, String.fromCharCode(38) + 'lt;')
+    .replace(/>/g, String.fromCharCode(38) + 'gt;')
+    .replace(/"/g, String.fromCharCode(38) + 'quot;')
+    .replace(/'/g, String.fromCharCode(38) + '#39;')
+
+const nombreCompleto = (a) => {
+  if (a?.usuario) {
+    return [a.usuario.nombre, a.usuario.apellido_paterno, a.usuario.apellido_materno]
+      .filter(Boolean)
+      .join(' ')
+  }
+  return [a?.nombre, a?.apellido_paterno, a?.apellido_materno].filter(Boolean).join(' ') || 'Sin nombre'
+}
+
+const obtenerCorreo = (a) => a?.correo || a?.correo_electronico || a?.usuario?.correo_electronico || ''
 
 /* ============ SWAL ============ */
 const swalBase = {
@@ -311,20 +414,30 @@ const alertaConfirmar = (titulo, texto) =>
 
 /* ============ FORM ============ */
 const formAlumno = ref({
-  nombre: '', apellido_paterno: '', apellido_materno: '', correo_electronico: '', id_grupo: '', matricula: '',
+  nombre: '',
+  apellido_paterno: '',
+  apellido_materno: '',
+  correo_electronico: '',
+  id_grupo: '',
+  matricula: '',
+  password: '',
 })
 
 /* ============ FILTRADO Y PAGINACIÓN ============ */
 const alumnosFiltrados = computed(() => {
   let filtrados = alumnos.value
   if (terminoBusqueda.value.trim()) {
-    const q = terminoBusqueda.value.toLowerCase()
-    filtrados = filtrados.filter(a =>
-      a.nombre?.toLowerCase().includes(q) ||
-      a.correo?.toLowerCase().includes(q) ||
-      a.matricula?.toLowerCase().includes(q) ||
-      obtenerNombreGrupo(a.id_grupo).toLowerCase().includes(q)
-    )
+    const q = terminoBusqueda.value.toLowerCase().trim()
+    filtrados = filtrados.filter(a => {
+      const idGrupo = a.id_grupo ?? a.grupo?.id
+      const campos = [
+        nombreCompleto(a),
+        obtenerCorreo(a),
+        a.matricula,
+        obtenerNombreGrupo(idGrupo),
+      ]
+      return campos.some(v => (v || '').toString().toLowerCase().includes(q))
+    })
   }
   return filtrados
 })
@@ -370,16 +483,17 @@ watch([totalPaginas, porPagina], () => {
   }
 })
 
-/* ============ HELPERS ============ */
+/* ============ HELPERS DE VISTA ============ */
 const iniciales = (a) => {
-  const partes = (a.nombre || '').trim().split(' ')
+  const partes = nombreCompleto(a).trim().split(/\s+/)
   const n = partes[0]?.charAt(0) || ''
   const ap = partes[1]?.charAt(0) || ''
   return (n + ap).toUpperCase() || '?'
 }
 
 const obtenerNombreGrupo = (id) => {
-  const grupo = grupos.value.find((g) => g.id === id)
+  if (id === null || id === undefined || id === '') return 'Sin grupo'
+  const grupo = grupos.value.find((g) => Number(g.id) === Number(id))
   return grupo ? grupo.nombre : 'Sin grupo'
 }
 
@@ -393,7 +507,7 @@ const obtenerAlumnos = async () => {
   cargando.value = true
   try {
     const res = await axios.get(API_ALUMNOS)
-    alumnos.value = res.data
+    alumnos.value = extraerArreglo(res.data)
   } catch (err) {
     console.error(err)
     await alertaError('No se pudieron cargar los alumnos')
@@ -405,32 +519,163 @@ const obtenerAlumnos = async () => {
 const obtenerGrupos = async () => {
   try {
     const res = await axios.get(API_GRUPOS)
-    grupos.value = res.data
+    grupos.value = extraerArreglo(res.data)
   } catch (err) {
     console.error(err)
     console.warn('No se pudieron cargar los grupos')
   }
 }
 
-/* ============ ACCIONES ============ */
+/* ============ PLANTILLA E IMPORTACIÓN EXCEL ============ */
+const triggerFileInput = () => fileInputRef.value?.click()
+
+const descargarPlantilla = async () => {
+  cargandoAccion.value = true
+  try {
+    const res = await axios.get(`${API_ALUMNOS}/plantilla`, { responseType: 'blob' })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'plantilla_alumnos.xlsx'
+    a.click()
+    URL.revokeObjectURL(url)
+    alertaExito('Plantilla descargada')
+  } catch (err) {
+    let mensaje = mensajeDeError(err, 'No se pudo descargar la plantilla')
+    if (err?.response?.data instanceof Blob) {
+      try {
+        const texto = await err.response.data.text()
+        const json = JSON.parse(texto)
+        mensaje = Array.isArray(json.message) ? json.message.join(', ') : (json.message || mensaje)
+      } catch {
+        // Si no es JSON, mantener mensaje por defecto
+      }
+    }
+    await alertaError(mensaje)
+  } finally {
+    cargandoAccion.value = false
+  }
+}
+
+const procesarArchivoExcel = async (event) => {
+  const archivo = event.target.files?.[0]
+  if (!archivo) return
+  const fd = new FormData()
+  fd.append('file', archivo)
+  cargandoAccion.value = true
+
+  try {
+    const res = await axios.post(`${API_ALUMNOS}/importar`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    const info = res.data?.data ?? res.data ?? {}
+    const detallesErrores = Array.isArray(info.detallesErrores) ? info.detallesErrores : []
+
+    let htmlErrores = ''
+    if (detallesErrores.length > 0) {
+      htmlErrores = `
+        <div style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 15px; max-height: 250px; overflow-y: auto;">
+          <h4 style="color: #ef4444; margin-bottom: 10px; font-size: 0.9rem; text-align: left;">Registros fallidos (${detallesErrores.length}):</h4>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left;">
+            <thead>
+              <tr style="background: var(--bg-hover); color: var(--text-muted);">
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Fila</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Nombre</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Matrícula / Correo</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Motivo</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detallesErrores.map(err => `
+                <tr>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-muted);">${escapeHtml(err.fila)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main); font-weight: 500;">${escapeHtml(err.nombre)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main);">${escapeHtml(err.matricula || err.correo)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: #ef4444;">${escapeHtml(err.motivo)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `
+    }
+
+    const filasLeidas = info.totalFilasLeidas ?? info.total ?? 0
+    const insertados = info.totalInsertados ?? info.insertados ?? 0
+    const duplicados = info.omitidosPorDuplicado ?? info.omitidosPorMatriculaDuplicada ?? info.duplicados ?? 0
+    const invalidos = info.omitidosPorDatosInvalidos ?? info.invalidos ?? detallesErrores.length
+
+    await Swal.fire({
+      ...swalBase,
+      icon: detallesErrores.length > 0 ? 'warning' : 'success',
+      title: 'Resumen de importación',
+      html: `
+        <div style="text-align:left; font-size:0.93rem; line-height:1.9;">
+          <p>Filas leídas: <b>${escapeHtml(filasLeidas)}</b></p>
+          <p>Agregados con éxito: <b style="color: #16a34a;">${escapeHtml(insertados)}</b></p>
+          <p>Duplicados omitidos: <b>${escapeHtml(duplicados)}</b></p>
+          <p>Inválidos: <b style="color: #ef4444;">${escapeHtml(invalidos)}</b></p>
+          ${htmlErrores}
+        </div>
+      `,
+      confirmButtonText: 'Entendido',
+      width: '650px',
+    })
+    await obtenerAlumnos()
+  } catch (err) {
+    await alertaError(mensajeDeError(err, 'No se pudo procesar el archivo.'), 'Error de importación')
+  } finally {
+    cargandoAccion.value = false
+    event.target.value = ''
+  }
+}
+
+/* ============ ACCIONES CRUD ============ */
 const abrirFormularioNuevo = () => {
   modoEdicion.value = false
   alumnoEditando.value = null
-  formAlumno.value = { nombre: '', apellido_paterno: '', apellido_materno: '', correo_electronico: '', id_grupo: '', matricula: '' }
+  mostrarPassword.value = false
+  formAlumno.value = {
+    nombre: '',
+    apellido_paterno: '',
+    apellido_materno: '',
+    correo_electronico: '',
+    id_grupo: '',
+    matricula: '',
+    password: '',
+  }
   mostrarFormulario.value = true
 }
 
 const editarAlumno = (alumno) => {
   modoEdicion.value = true
-  alumnoEditando.value = alumno.id_estudiante
-  const partesNombre = alumno.nombre.split(' ')
+  alumnoEditando.value = alumno.id_estudiante ?? alumno.id
+  mostrarPassword.value = false
+
+  const tieneCamposSeparados = Boolean(alumno.apellido_paterno || alumno.apellido_materno || alumno.usuario)
+  let nombre = alumno.nombre || ''
+  let apellidoPaterno = alumno.apellido_paterno || ''
+  let apellidoMaterno = alumno.apellido_materno || ''
+
+  if (alumno.usuario) {
+    nombre = alumno.usuario.nombre || ''
+    apellidoPaterno = alumno.usuario.apellido_paterno || ''
+    apellidoMaterno = alumno.usuario.apellido_materno || ''
+  } else if (!tieneCamposSeparados && nombre.trim()) {
+    const partes = nombre.trim().split(/\s+/)
+    nombre = partes[0] || ''
+    apellidoPaterno = partes[1] || ''
+    apellidoMaterno = partes.slice(2).join(' ') || ''
+  }
+
   formAlumno.value = {
-    nombre: partesNombre[0] || '',
-    apellido_paterno: partesNombre[1] || '',
-    apellido_materno: partesNombre[2] || '',
-    correo_electronico: alumno.correo || '',
-    id_grupo: alumno.id_grupo || '',
+    nombre,
+    apellido_paterno: apellidoPaterno,
+    apellido_materno: apellidoMaterno,
+    correo_electronico: obtenerCorreo(alumno),
+    id_grupo: alumno.id_grupo ?? alumno.grupo?.id ?? '',
     matricula: alumno.matricula || '',
+    password: '',
   }
   mostrarFormulario.value = true
 }
@@ -438,11 +683,26 @@ const editarAlumno = (alumno) => {
 const guardarAlumno = async () => {
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
+  const passwordLimpio = formAlumno.value.password.trim()
+
+  const payload = {
+    nombre: formAlumno.value.nombre.trim(),
+    apellido_paterno: formAlumno.value.apellido_paterno.trim(),
+    apellido_materno: formAlumno.value.apellido_materno.trim(),
+    correo_electronico: formAlumno.value.correo_electronico.trim(),
+    matricula: formAlumno.value.matricula.trim(),
+    id_grupo: formAlumno.value.id_grupo !== '' ? Number(formAlumno.value.id_grupo) : null,
+  }
+
+  if (passwordLimpio) {
+    payload.password = passwordLimpio
+  }
+
   try {
     if (eraEdicion) {
-      await axios.patch(`${API_ALUMNOS}/${alumnoEditando.value}`, formAlumno.value)
+      await axios.patch(`${API_ALUMNOS}/${alumnoEditando.value}`, payload)
     } else {
-      await axios.post(API_ALUMNOS, formAlumno.value)
+      await axios.post(API_ALUMNOS, payload)
     }
     cerrarFormulario()
     alertaExito(eraEdicion ? 'Actualizado' : 'Agregado')
@@ -458,6 +718,7 @@ const cerrarFormulario = () => {
   mostrarFormulario.value = false
   modoEdicion.value = false
   alumnoEditando.value = null
+  mostrarPassword.value = false
 }
 
 const eliminarAlumno = async (id) => {
@@ -534,9 +795,15 @@ onMounted(async () => {
 [data-theme="dark"] .tab.active .tab-count { background: rgba(58, 190, 249, 0.3); color: #7dd3fc; }
 
 .toolbar-actions { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
+.btn-icon {
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-muted);
+  border-radius: 8px; cursor: pointer; transition: all 0.15s ease;
+}
+.btn-icon:hover { background: var(--bg-hover); color: #0284c7; border-color: #3ABEF9; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
 
 /* ============ BUSCADOR ============ */
@@ -582,8 +849,6 @@ onMounted(async () => {
 .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #3ABEF9; flex-shrink: 0; }
 .chip-turno { background: #e0f2fe; color: #075985; }
 [data-theme="dark"] .chip-turno { background: #0c4a6e; color: #bae6fd; }
-.chip-prof { background: #f1f5f9; color: #334155; }
-[data-theme="dark"] .chip-prof { background: #334155; color: #e2e8f0; }
 
 .col-acciones { text-align: right; }
 .acciones { display: inline-flex; gap: 2px; opacity: 0.5; transition: opacity 0.15s ease; }
@@ -613,6 +878,7 @@ onMounted(async () => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ============ LOADING ============ */
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }
@@ -636,8 +902,59 @@ onMounted(async () => {
 .field input, .field select {
   padding: 10px 13px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.88rem; outline: none;
   background: var(--bg-input); transition: all 0.15s ease; color: var(--text-main); font-family: inherit;
+  width: 100%; box-sizing: border-box;
 }
 .field input:focus, .field select:focus { border-color: #3ABEF9; box-shadow: 0 0 0 3px rgba(58, 190, 249, 0.12); }
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-input-wrap input {
+  padding-right: 42px;
+}
+.btn-eye {
+  position: absolute;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-eye:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.password-note {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.password-note i {
+  color: #3ABEF9;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.password-note strong {
+  color: var(--text-main);
+}
 
 .modal-footer { padding: 14px 24px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border-color); background: var(--bg-card); margin: 22px -24px -22px; }
 
@@ -647,10 +964,11 @@ onMounted(async () => {
   .form-grid { grid-template-columns: 1fr; }
   .header-text h1 { font-size: 1.5rem; }
   .toolbar { flex-direction: column; align-items: stretch; }
-  .toolbar-actions { justify-content: flex-end; }
+  .toolbar-actions { justify-content: flex-end; flex-wrap: wrap; }
   .tabla th:nth-child(3),
   .tabla td:nth-child(3) { display: none; }
   .tabla th, .tabla td { padding: 12px 14px; }
+  .acciones { opacity: 1; }
   .pagination { flex-direction: column; align-items: stretch; }
   .pagination-controls { justify-content: center; }
 }

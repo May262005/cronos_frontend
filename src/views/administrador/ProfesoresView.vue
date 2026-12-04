@@ -87,7 +87,7 @@
               <th>Contacto</th>
               <th>División</th>
               <th>Turnos</th>
-              <th>Título profesional</th>
+              <th>Rol / Área</th>
               <th>Color</th>
               <th class="col-acciones">Acciones</th>
             </tr>
@@ -131,7 +131,7 @@
                   <span v-if="!profesor.turnos || profesor.turnos.length === 0" class="chip chip-turno">—</span>
                 </div>
               </td>
-              <td data-label="Título">
+              <td data-label="Rol / Área">
                 <span :class="['chip', profesor.es_psicologo ? 'chip-psi' : 'chip-prof']">
                   <i :class="profesor.es_psicologo ? 'fas fa-brain' : 'fas fa-chalkboard-user'"></i>
                   {{ profesor.es_psicologo ? 'Psicólogo' : 'Profesor' }}
@@ -207,9 +207,19 @@
         <div class="empty-icon"><i class="fas fa-inbox"></i></div>
         <h3>Sin registros aún</h3>
         <p>No hay {{ tipoVista === 'psicologos' ? 'psicólogos' : 'profesores' }} que coincidan con los filtros actuales.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <div class="empty-actions">
+          <button
+            v-if="terminoBusqueda || tipoVista !== 'todos'"
+            type="button"
+            class="btn-secondary"
+            @click="limpiarFiltros"
+          >
+            <i class="fas fa-rotate-left"></i> Limpiar filtros
+          </button>
+          <button class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -219,7 +229,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} {{ formProfesor.es_psicologo ? 'psicólogo' : 'profesor' }}</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -279,7 +289,7 @@
                 </div>
                 <small class="hint">Puedes seleccionar más de un turno si el profesor lo requiere.</small>
               </div>
-              
+
               <div class="field" v-else>
                 <label>Turno</label>
                 <input type="text" :value="turnos.find(t => t.id === idTurnoActual)?.nombre || 'Asignado'" disabled />
@@ -296,14 +306,15 @@
                   <input
                     type="text"
                     class="color-hex-input"
-                    :value="formProfesor.color_calendario"
-                    @input="onHexInput($event)"
+                    v-model="textoColorHex"
+                    @input="onHexInput"
+                    @blur="onHexBlur"
                     maxlength="7"
                     spellcheck="false"
                     placeholder="#RRGGBB"
                   />
                 </div>
-                
+
                 <div class="palette-grid">
                   <button
                     type="button"
@@ -313,7 +324,7 @@
                     :class="{ selected: formProfesor.color_calendario.toLowerCase() === c.toLowerCase() }"
                     :style="{ backgroundColor: c }"
                     :title="c"
-                    @click="formProfesor.color_calendario = c"
+                    @click="seleccionarColorRapido(c)"
                   ></button>
                 </div>
                 <small class="hint">
@@ -415,6 +426,28 @@ const limpiarBusqueda = () => {
   paginaActual.value = 1
 }
 
+const limpiarFiltros = () => {
+  terminoBusqueda.value = ''
+  tipoVista.value = 'todos'
+  paginaActual.value = 1
+}
+
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const escapeHtml = (valor) =>
+  String(valor ?? '')
+    .replace(/&/g, String.fromCharCode(38) + 'amp;')
+    .replace(/</g, String.fromCharCode(38) + 'lt;')
+    .replace(/>/g, String.fromCharCode(38) + 'gt;')
+    .replace(/"/g, String.fromCharCode(38) + 'quot;')
+    .replace(/'/g, String.fromCharCode(38) + '#39;')
+
 /* ============ SWAL ============ */
 const swalBase = {
   position: 'center',
@@ -449,10 +482,21 @@ const alertaConfirmar = (titulo, texto) =>
 /* ============ FORM ============ */
 const formProfesor = ref({
   nombre: '', apellido_paterno: '', apellido_materno: '', correo_electronico: '',
-  telefono: '', titulo: '', es_psicologo: false, id_division: null, 
-  id_turnos: [], 
+  telefono: '', titulo: '', es_psicologo: false, id_division: null,
+  id_turnos: [],
   color_calendario: '#3ABEF9'
 })
+
+const textoColorHex = ref('#3ABEF9')
+
+watch(
+  () => formProfesor.value.color_calendario,
+  (nuevoColor) => {
+    if (/^#[0-9A-Fa-f]{6}$/.test(nuevoColor || '')) {
+      textoColorHex.value = nuevoColor.toUpperCase()
+    }
+  }
+)
 
 /* ============ PALETA DE COLORES Y HEX INPUT ============ */
 const paletaRapida = [
@@ -473,13 +517,35 @@ const paletaRapida = [
   '#A8A29E', '#78716C', '#44403C',
 ]
 
+const normalizarHex = (raw) => {
+  let v = (raw || '').trim().toUpperCase()
+  if (!v) return ''
+  if (!v.startsWith('#')) v = '#' + v
+  return v
+}
+
 const onHexInput = (event) => {
-  let v = event.target.value.trim()
-  if (v && !v.startsWith('#')) v = '#' + v
-  if (/^#([0-9A-Fa-f]{6})$/.test(v)) {
-    formProfesor.value.color_calendario = v.toUpperCase()
+  const normalizado = normalizarHex(event.target.value)
+  textoColorHex.value = normalizado
+  if (/^#[0-9A-Fa-f]{6}$/.test(normalizado)) {
+    formProfesor.value.color_calendario = normalizado
   }
-  event.target.value = v.toUpperCase()
+}
+
+const onHexBlur = () => {
+  const normalizado = normalizarHex(textoColorHex.value)
+  if (/^#[0-9A-Fa-f]{6}$/.test(normalizado)) {
+    formProfesor.value.color_calendario = normalizado
+    textoColorHex.value = normalizado
+  } else {
+    textoColorHex.value = (formProfesor.value.color_calendario || '#3ABEF9').toUpperCase()
+  }
+}
+
+const seleccionarColorRapido = (color) => {
+  const hex = color.toUpperCase()
+  formProfesor.value.color_calendario = hex
+  textoColorHex.value = hex
 }
 
 /* ============ FILTRADO ============ */
@@ -492,7 +558,7 @@ const profesoresFiltrados = computed(() => {
   const q = terminoBusqueda.value.trim().toLowerCase()
   if (q) {
     filtrados = filtrados.filter(p => {
-      const turnosTexto = p.turnos ? p.turnos.map(t => t.nombre).join(' ') : '';
+      const turnosTexto = p.turnos ? p.turnos.map(t => t.nombre).join(' ') : ''
       const campos = [
         p.usuario?.nombre,
         p.usuario?.apellido_paterno,
@@ -557,7 +623,7 @@ const obtenerProfesores = async () => {
   cargando.value = true
   try {
     const res = await axios.get(API_URL)
-    profesores.value = res.data
+    profesores.value = extraerArreglo(res.data)
   } catch (err) {
     console.error(err)
     await alertaError('No se pudieron cargar los profesores')
@@ -569,8 +635,8 @@ const obtenerProfesores = async () => {
 const obtenerCatalogos = async () => {
   try {
     const [divs, turn] = await Promise.all([axios.get('/divisiones'), axios.get('/turnos')])
-    divisiones.value = divs.data
-    turnos.value = turn.data
+    divisiones.value = extraerArreglo(divs.data)
+    turnos.value = extraerArreglo(turn.data)
   } catch (e) {
     console.warn('No se pudieron cargar catálogos:', e)
   }
@@ -583,9 +649,10 @@ const abrirFormularioNuevo = () => {
     nombre: '', apellido_paterno: '', apellido_materno: '', correo_electronico: '',
     telefono: '', titulo: '', es_psicologo: tipoVista.value === 'psicologos',
     id_division: bloqueaDivisionTurno.value ? idDivisionActual.value : null,
-    id_turnos: bloqueaDivisionTurno.value ? [idTurnoActual.value] : [], 
+    id_turnos: bloqueaDivisionTurno.value ? [idTurnoActual.value] : [],
     color_calendario: '#3ABEF9'
   }
+  textoColorHex.value = '#3ABEF9'
   mostrarFormulario.value = true
 }
 
@@ -619,13 +686,14 @@ const procesarArchivoExcel = async (event) => {
     const res = await axios.post(`${API_URL}/importar`, fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
-    const info = res.data.data
+    const info = res.data?.data || {}
+    const detallesErrores = Array.isArray(info.detallesErrores) ? info.detallesErrores : []
 
     let htmlErrores = ''
-    if (info.detallesErrores && info.detallesErrores.length > 0) {
+    if (detallesErrores.length > 0) {
       htmlErrores = `
         <div style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 15px; max-height: 250px; overflow-y: auto;">
-          <h4 style="color: #ef4444; margin-bottom: 10px; font-size: 0.9rem; text-align: left;">Registros fallidos (${info.detallesErrores.length}):</h4>
+          <h4 style="color: #ef4444; margin-bottom: 10px; font-size: 0.9rem; text-align: left;">Registros fallidos (${detallesErrores.length}):</h4>
           <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left;">
             <thead>
               <tr style="background: var(--bg-hover); color: var(--text-muted);">
@@ -636,12 +704,12 @@ const procesarArchivoExcel = async (event) => {
               </tr>
             </thead>
             <tbody>
-              ${info.detallesErrores.map(err => `
+              ${detallesErrores.map(err => `
                 <tr>
-                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-muted);">${err.fila}</td>
-                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main); font-weight: 500;">${err.nombre}</td>
-                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main);">${err.correo}</td>
-                  <td style="padding: 8px; border: 1px solid var(--border-color); color: #ef4444;">${err.motivo}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-muted);">${escapeHtml(err.fila)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main); font-weight: 500;">${escapeHtml(err.nombre)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main);">${escapeHtml(err.correo)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: #ef4444;">${escapeHtml(err.motivo)}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -652,15 +720,15 @@ const procesarArchivoExcel = async (event) => {
 
     await Swal.fire({
       ...swalBase,
-      icon: info.detallesErrores && info.detallesErrores.length > 0 ? 'warning' : 'success',
+      icon: detallesErrores.length > 0 ? 'warning' : 'success',
       title: 'Resumen de importación',
       html: `
         <div style="text-align:left; font-size:0.93rem; line-height:1.9;">
-          <p>Filas leídas: <b>${info.totalFilasLeidas}</b></p>
-          <p>Agregados con éxito: <b style="color: #16a34a;">${info.totalInsertados}</b></p>
-          <p>Duplicados omitidos: <b>${info.omitidosPorCorreoDuplicado}</b></p>
-          <p>Fuera de tu división/turno: <b>${info.omitidosPorPermiso}</b></p>
-          <p>Inválidos: <b style="color: #ef4444;">${info.omitidosPorDatosInvalidos}</b></p>
+          <p>Filas leídas: <b>${escapeHtml(info.totalFilasLeidas ?? 0)}</b></p>
+          <p>Agregados con éxito: <b style="color: #16a34a;">${escapeHtml(info.totalInsertados ?? 0)}</b></p>
+          <p>Duplicados omitidos: <b>${escapeHtml(info.omitidosPorCorreoDuplicado ?? 0)}</b></p>
+          <p>Fuera de tu división/turno: <b>${escapeHtml(info.omitidosPorPermiso ?? 0)}</b></p>
+          <p>Inválidos: <b style="color: #ef4444;">${escapeHtml(info.omitidosPorDatosInvalidos ?? 0)}</b></p>
           ${htmlErrores}
         </div>
       `,
@@ -679,6 +747,7 @@ const procesarArchivoExcel = async (event) => {
 const editarProfesor = (profesor) => {
   modoEdicion.value = true
   profesorEditando.value = profesor.id
+  const colorActual = (profesor.color_calendario || '#3ABEF9').toUpperCase()
   formProfesor.value = {
     nombre: profesor.usuario?.nombre || '',
     apellido_paterno: profesor.usuario?.apellido_paterno || '',
@@ -689,14 +758,16 @@ const editarProfesor = (profesor) => {
     es_psicologo: profesor.es_psicologo || false,
     id_division: profesor.id_division ?? null,
     id_turnos: profesor.turnos ? profesor.turnos.map(t => t.id) : [],
-    color_calendario: profesor.color_calendario || '#3ABEF9'
+    color_calendario: colorActual
   }
+  textoColorHex.value = colorActual
   mostrarFormulario.value = true
 }
 
 const verDisponibilidad = (profesor) => router.push(`/horarios-profesor/${profesor.id}`)
 
 const guardarProfesor = async () => {
+  onHexBlur()
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
   try {
@@ -796,7 +867,7 @@ onMounted(async () => {
 .btn-icon:hover { background: var(--bg-hover); color: #0284c7; border-color: #3ABEF9; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
 
 .search-bar { position: relative; margin-bottom: 20px; }
@@ -874,6 +945,7 @@ onMounted(async () => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }
 .spinner-modern { width: 34px; height: 34px; border: 3px solid var(--border-color); border-top-color: #3ABEF9; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }

@@ -10,7 +10,7 @@
     <main class="profesores-main">
       <!-- HEADER -->
       <div class="profesores-header">
-        <button @click="goBack" class="btn-back-icon" title="Volver al Dashboard">
+        <button type="button" @click="goBack" class="btn-back-icon" title="Volver al Dashboard">
           <i class="fas fa-arrow-left"></i>
         </button>
         <div class="header-text">
@@ -18,7 +18,7 @@
             <span class="dot"></span> CALENDARIO ESCOLAR
           </div>
           <h1>Ciclos y Períodos</h1>
-          <p>Gestión de etapas y calendarios institucionales</p>
+          <p>{{ periodosFiltrados.length }} {{ periodosFiltrados.length === 1 ? 'período' : 'períodos' }} · Gestión de etapas y calendarios institucionales</p>
         </div>
         <div class="header-spacer"></div>
       </div>
@@ -26,7 +26,7 @@
       <!-- TOOLBAR -->
       <div class="toolbar">
         <div class="tabs">
-          <button class="tab active">
+          <button type="button" class="tab active">
             <i class="fas fa-calendar-alt"></i>
             <span>Períodos</span>
             <span class="tab-count">{{ periodos.length }}</span>
@@ -34,7 +34,7 @@
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-primary" @click="abrirFormularioNuevo">
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
             <i class="fas fa-plus"></i> Nuevo Período
           </button>
         </div>
@@ -49,7 +49,7 @@
           type="text"
           placeholder="Buscar por nombre del período…"
         />
-        <button v-if="terminoBusqueda" @click="limpiarBusqueda" class="clear-search">
+        <button v-if="terminoBusqueda" type="button" @click="limpiarBusqueda" class="clear-search">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -74,7 +74,7 @@
           </thead>
           <tbody>
             <tr v-for="periodo in periodosPaginados" :key="periodo.id">
-              <td>
+              <td data-label="Período">
                 <div class="persona">
                   <div class="avatar" :style="{ backgroundColor: periodo.activo ? '#10b981' : '#94a3b8' }">
                     <i class="fas fa-calendar-alt" style="font-size: 0.9rem;"></i>
@@ -85,24 +85,24 @@
                   </div>
                 </div>
               </td>
-              <td>
-                <span class="chip chip-prof"><i class="far fa-calendar-alt"></i> {{ periodo.fecha_inicio }}</span>
+              <td data-label="Fecha Inicio">
+                <span class="chip chip-prof"><i class="far fa-calendar-alt"></i> {{ formatearFecha(periodo.fecha_inicio) }}</span>
               </td>
-              <td>
-                <span class="chip chip-prof"><i class="far fa-calendar-check"></i> {{ periodo.fecha_fin }}</span>
+              <td data-label="Fecha Fin">
+                <span class="chip chip-prof"><i class="far fa-calendar-check"></i> {{ formatearFecha(periodo.fecha_fin) }}</span>
               </td>
-              <td>
+              <td data-label="Estado">
                 <span :class="['chip', periodo.activo ? 'chip-division' : 'chip-turno']">
                   <i :class="periodo.activo ? 'fas fa-check-circle' : 'fas fa-times-circle'"></i>
                   {{ periodo.activo ? 'Activo' : 'Inactivo' }}
                 </span>
               </td>
-              <td class="col-acciones">
+              <td data-label="Acciones" class="col-acciones">
                 <div class="acciones">
-                  <button @click="editarPeriodo(periodo)" title="Editar">
+                  <button type="button" @click="editarPeriodo(periodo)" title="Editar">
                     <i class="fas fa-pen"></i>
                   </button>
-                  <button @click="eliminarPeriodo(periodo.id)" title="Eliminar" class="danger">
+                  <button type="button" @click="eliminarPeriodo(periodo.id)" title="Eliminar" class="danger">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -132,24 +132,24 @@
               </select>
             </label>
 
-            <button class="page-btn" :disabled="paginaActual === 1" @click="paginaActual = 1" title="Primera">
+            <button type="button" class="page-btn" :disabled="paginaActual === 1" @click="paginaActual = 1" title="Primera">
               <i class="fas fa-angle-double-left"></i>
             </button>
-            <button class="page-btn" :disabled="paginaActual === 1" @click="paginaActual--" title="Anterior">
+            <button type="button" class="page-btn" :disabled="paginaActual === 1" @click="paginaActual--" title="Anterior">
               <i class="fas fa-angle-left"></i>
             </button>
 
             <template v-for="(p, idx) in paginasVisibles" :key="idx">
               <span v-if="p === '...'" class="page-dots">…</span>
-              <button v-else :class="['page-btn', { active: p === paginaActual }]" @click="paginaActual = p">
+              <button v-else type="button" :class="['page-btn', { active: p === paginaActual }]" @click="paginaActual = p">
                 {{ p }}
               </button>
             </template>
 
-            <button class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual++" title="Siguiente">
+            <button type="button" class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual++" title="Siguiente">
               <i class="fas fa-angle-right"></i>
             </button>
-            <button class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual = totalPaginas" title="Última">
+            <button type="button" class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual = totalPaginas" title="Última">
               <i class="fas fa-angle-double-right"></i>
             </button>
           </div>
@@ -160,11 +160,22 @@
         <div class="empty-icon">
           <i class="fas fa-calendar-alt"></i>
         </div>
-        <h3>Sin registros aún</h3>
-        <p>Comienza agregando tu primer ciclo escolar al sistema.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <h3>{{ terminoBusqueda ? 'Sin coincidencias' : 'Sin registros aún' }}</h3>
+        <p>
+          {{
+            terminoBusqueda
+              ? 'No se encontraron períodos que coincidan con tu búsqueda.'
+              : 'Comienza agregando tu primer ciclo escolar al sistema.'
+          }}
+        </p>
+        <div class="empty-actions">
+          <button v-if="terminoBusqueda" type="button" class="btn-secondary" @click="limpiarBusqueda">
+            <i class="fas fa-rotate-left"></i> Limpiar búsqueda
+          </button>
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -174,7 +185,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} período</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button type="button" class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -192,7 +203,7 @@
 
               <div class="field">
                 <label>Fecha de Fin *</label>
-                <input v-model="formPeriodo.fecha_fin" type="date" required />
+                <input v-model="formPeriodo.fecha_fin" type="date" :min="formPeriodo.fecha_inicio || undefined" required />
               </div>
 
               <div class="field full-width">
@@ -242,6 +253,30 @@ const cargandoAccion = ref(false)
 const paginaActual = ref(1)
 const porPagina = ref(15)
 
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const normalizarInputDate = (valor) => {
+  if (!valor) return ''
+  return String(valor).slice(0, 10)
+}
+
+const formatearFecha = (valor) => {
+  if (!valor) return '—'
+  const isoCorto = String(valor).slice(0, 10)
+  const partes = isoCorto.split('-')
+  if (partes.length === 3) {
+    const [anio, mes, dia] = partes
+    return `${dia}/${mes}/${anio}`
+  }
+  return String(valor)
+}
+
 /* ============ SWAL ============ */
 const swalBase = {
   position: 'center',
@@ -285,7 +320,7 @@ const formPeriodo = ref({
 const periodosFiltrados = computed(() => {
   let filtrados = periodos.value
   if (terminoBusqueda.value.trim()) {
-    const q = terminoBusqueda.value.toLowerCase()
+    const q = terminoBusqueda.value.toLowerCase().trim()
     filtrados = filtrados.filter(p => p.nombre?.toLowerCase().includes(q))
   }
   return filtrados
@@ -342,7 +377,7 @@ const obtenerPeriodos = async () => {
   cargando.value = true
   try {
     const res = await axios.get(API_URL)
-    periodos.value = res.data
+    periodos.value = extraerArreglo(res.data)
   } catch (error) {
     console.error(error)
     await alertaError('No se pudieron cargar los períodos')
@@ -368,22 +403,36 @@ const editarPeriodo = (periodo) => {
   modoEdicion.value = true
   periodoEditando.value = periodo.id
   formPeriodo.value = {
-    nombre: periodo.nombre,
-    fecha_inicio: periodo.fecha_inicio,
-    fecha_fin: periodo.fecha_fin,
-    activo: periodo.activo
+    nombre: periodo.nombre || '',
+    fecha_inicio: normalizarInputDate(periodo.fecha_inicio),
+    fecha_fin: normalizarInputDate(periodo.fecha_fin),
+    activo: Boolean(periodo.activo)
   }
   mostrarFormulario.value = true
 }
 
 const guardarPeriodo = async () => {
+  if (formPeriodo.value.fecha_inicio && formPeriodo.value.fecha_fin) {
+    if (formPeriodo.value.fecha_fin < formPeriodo.value.fecha_inicio) {
+      await alertaError('La fecha de fin no puede ser anterior a la fecha de inicio.', 'Rango de fechas inválido')
+      return
+    }
+  }
+
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
+  const payload = {
+    nombre: formPeriodo.value.nombre.trim(),
+    fecha_inicio: formPeriodo.value.fecha_inicio,
+    fecha_fin: formPeriodo.value.fecha_fin,
+    activo: Boolean(formPeriodo.value.activo)
+  }
+
   try {
     if (eraEdicion) {
-      await axios.patch(`${API_URL}/${periodoEditando.value}`, formPeriodo.value)
+      await axios.patch(`${API_URL}/${periodoEditando.value}`, payload)
     } else {
-      await axios.post(API_URL, formPeriodo.value)
+      await axios.post(API_URL, payload)
     }
     cerrarFormulario()
     alertaExito(eraEdicion ? 'Actualizado' : 'Agregado')
@@ -476,7 +525,7 @@ onMounted(() => {
 .toolbar-actions { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
 
 /* ============ BUSCADOR ============ */
@@ -515,7 +564,6 @@ onMounted(() => {
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .chip-division { background: #eff6ff; color: #1d4ed8; }
 [data-theme="dark"] .chip-division { background: #1e3a8a; color: #bfdbfe; }
-.chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #3ABEF9; flex-shrink: 0; }
 .chip-turno { background: #e0f2fe; color: #075985; }
 [data-theme="dark"] .chip-turno { background: #0c4a6e; color: #bae6fd; }
 .chip-prof { background: #f1f5f9; color: #334155; }
@@ -549,6 +597,7 @@ onMounted(() => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ============ LOADING ============ */
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }
@@ -585,6 +634,7 @@ onMounted(() => {
   .toolbar { flex-direction: column; align-items: stretch; }
   .toolbar-actions { justify-content: flex-end; }
   .tabla th, .tabla td { padding: 12px 14px; }
+  .acciones { opacity: 1; }
   .pagination { flex-direction: column; align-items: stretch; }
   .pagination-controls { justify-content: center; }
 }

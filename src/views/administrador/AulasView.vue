@@ -10,7 +10,7 @@
     <main class="profesores-main">
       <!-- HEADER -->
       <div class="profesores-header">
-        <button @click="goBack" class="btn-back-icon" title="Volver al Dashboard">
+        <button type="button" @click="goBack" class="btn-back-icon" title="Volver al Dashboard">
           <i class="fas fa-arrow-left"></i>
         </button>
         <div class="header-text">
@@ -18,7 +18,7 @@
             <span class="dot"></span> INFRAESTRUCTURA FÍSICA
           </div>
           <h1>Mapa de Aulas</h1>
-          <p>Gestión de espacios organizados por edificio</p>
+          <p>{{ totalAulasFiltradas }} {{ totalAulasFiltradas === 1 ? 'aula' : 'aulas' }} · Gestión de espacios organizados por edificio</p>
         </div>
         <div class="header-spacer"></div>
       </div>
@@ -26,7 +26,7 @@
       <!-- TOOLBAR -->
       <div class="toolbar">
         <div class="tabs">
-          <button class="tab active">
+          <button type="button" class="tab active">
             <i class="fas fa-building"></i>
             <span>Edificios</span>
             <span class="tab-count">{{ edificios.length }}</span>
@@ -34,7 +34,20 @@
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-primary" @click="abrirFormularioNuevo">
+          <button type="button" class="btn-icon" title="Descargar plantilla" @click="descargarPlantilla">
+            <i class="fas fa-download"></i>
+          </button>
+          <button type="button" class="btn-icon" title="Importar Excel" @click="triggerFileInput">
+            <i class="fas fa-file-arrow-up"></i>
+          </button>
+          <input
+            type="file"
+            ref="fileInputRef"
+            style="display: none"
+            accept=".xlsx, .xls, .csv"
+            @change="procesarArchivoExcel"
+          />
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
             <i class="fas fa-plus"></i> Nueva Aula
           </button>
         </div>
@@ -49,7 +62,7 @@
           placeholder="Buscar aula por nombre, abreviatura o ubicación…"
           @input="resetearPaginacion"
         />
-        <button v-if="terminoBusqueda" @click="limpiarBusqueda" class="clear-search">
+        <button v-if="terminoBusqueda" type="button" @click="limpiarBusqueda" class="clear-search">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -62,9 +75,9 @@
 
       <!-- MAPA DE BLOQUES / EDIFICIOS -->
       <div class="edificios-grid" v-else-if="edificiosConAulas.length > 0">
-        <div 
-          v-for="edificio in edificiosConAulas" 
-          :key="edificio.id" 
+        <div
+          v-for="edificio in edificiosConAulas"
+          :key="edificio.id"
           class="edificio-card"
         >
           <!-- Cabecera del Edificio -->
@@ -80,14 +93,13 @@
                 </span>
               </div>
             </div>
-            <button class="btn-icon" style="border-radius: 50%; width: 36px; height: 36px;">
+            <button type="button" class="btn-icon" style="border-radius: 50%; width: 36px; height: 36px;">
               <i :class="['fas', edificioAbierto[edificio.id] ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
             </button>
           </div>
 
           <!-- Cuerpo del Edificio -->
           <div v-show="edificioAbierto[edificio.id]" class="edificio-body">
-            
             <div v-if="edificio.aulas.length > 0" class="tabla-wrap" style="border: none; box-shadow: none;">
               <table class="tabla">
                 <thead>
@@ -100,36 +112,35 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <!-- Aquí usamos la paginación por edificio -->
                   <tr v-for="aula in aulasPaginadas(edificio.id, edificio.aulas)" :key="aula.id">
-                    <td>
+                    <td data-label="Aula">
                       <div class="persona">
                         <div class="avatar" style="background: #0284c7;">
-                          {{ aula.nombre.charAt(0).toUpperCase() }}
+                          {{ (aula.nombre || '?').charAt(0).toUpperCase() }}
                         </div>
                         <div class="persona-info">
                           <span class="persona-nombre">{{ aula.nombre }}</span>
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Abreviatura">
                       <span class="chip chip-turno">{{ aula.abreviatura || '—' }}</span>
                     </td>
-                    <td>
+                    <td data-label="Capacidad">
                       <span class="chip chip-division">
                         <span class="chip-dot"></span>
                         {{ aula.capacidad }} personas
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Ubicación">
                       <span class="chip chip-prof">{{ aula.ubicacion || '—' }}</span>
                     </td>
-                    <td class="col-acciones">
+                    <td data-label="Acciones" class="col-acciones">
                       <div class="acciones" style="opacity: 1;">
-                        <button @click.stop="editarAula(aula)" title="Editar">
+                        <button type="button" @click.stop="editarAula(aula)" title="Editar">
                           <i class="fas fa-pen"></i>
                         </button>
-                        <button @click.stop="eliminarAula(aula.id)" title="Eliminar" class="danger">
+                        <button type="button" @click.stop="eliminarAula(aula.id)" title="Eliminar" class="danger">
                           <i class="fas fa-trash-alt"></i>
                         </button>
                       </div>
@@ -138,7 +149,7 @@
                 </tbody>
               </table>
 
-              <!-- PAGINACIÓN ESTILO PROFESORES -->
+              <!-- PAGINACIÓN POR EDIFICIO -->
               <footer class="pagination">
                 <div class="pagination-info">
                   Mostrando
@@ -160,17 +171,19 @@
                   </label>
 
                   <button
+                    type="button"
                     class="page-btn"
-                    :disabled="paginasEdificios[edificio.id] === 1"
+                    :disabled="(paginasEdificios[edificio.id] || 1) === 1"
                     @click="cambiarPaginaEdificio(edificio.id, 1)"
                     title="Primera"
                   >
                     <i class="fas fa-angle-double-left"></i>
                   </button>
                   <button
+                    type="button"
                     class="page-btn"
-                    :disabled="paginasEdificios[edificio.id] === 1"
-                    @click="cambiarPaginaEdificio(edificio.id, paginasEdificios[edificio.id] - 1)"
+                    :disabled="(paginasEdificios[edificio.id] || 1) === 1"
+                    @click="cambiarPaginaEdificio(edificio.id, (paginasEdificios[edificio.id] || 1) - 1)"
                     title="Anterior"
                   >
                     <i class="fas fa-angle-left"></i>
@@ -180,7 +193,8 @@
                     <span v-if="p === '...'" class="page-dots">…</span>
                     <button
                       v-else
-                      :class="['page-btn', { active: p === paginasEdificios[edificio.id] }]"
+                      type="button"
+                      :class="['page-btn', { active: p === (paginasEdificios[edificio.id] || 1) }]"
                       @click="cambiarPaginaEdificio(edificio.id, p)"
                     >
                       {{ p }}
@@ -188,16 +202,18 @@
                   </template>
 
                   <button
+                    type="button"
                     class="page-btn"
-                    :disabled="paginasEdificios[edificio.id] === totalPaginasEdificio(edificio.id, edificio.aulas.length)"
-                    @click="cambiarPaginaEdificio(edificio.id, paginasEdificios[edificio.id] + 1)"
+                    :disabled="(paginasEdificios[edificio.id] || 1) === totalPaginasEdificio(edificio.id, edificio.aulas.length)"
+                    @click="cambiarPaginaEdificio(edificio.id, (paginasEdificios[edificio.id] || 1) + 1)"
                     title="Siguiente"
                   >
                     <i class="fas fa-angle-right"></i>
                   </button>
                   <button
+                    type="button"
                     class="page-btn"
-                    :disabled="paginasEdificios[edificio.id] === totalPaginasEdificio(edificio.id, edificio.aulas.length)"
+                    :disabled="(paginasEdificios[edificio.id] || 1) === totalPaginasEdificio(edificio.id, edificio.aulas.length)"
                     @click="cambiarPaginaEdificio(edificio.id, totalPaginasEdificio(edificio.id, edificio.aulas.length))"
                     title="Última"
                   >
@@ -209,7 +225,7 @@
 
             <div v-else class="empty-edificio">
               <i class="fas fa-info-circle"></i>
-              <p>No hay aulas registradas en este edificio (o no coinciden con la búsqueda).</p>
+              <p>No hay aulas registradas en este edificio todavía.</p>
             </div>
           </div>
         </div>
@@ -219,11 +235,22 @@
         <div class="empty-icon">
           <i class="fas fa-door-closed"></i>
         </div>
-        <h3>Sin registros aún</h3>
-        <p>Comienza agregando tu primera aula e infórmala al edificio correspondiente.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <h3>{{ terminoBusqueda ? 'Sin coincidencias' : 'Sin registros aún' }}</h3>
+        <p>
+          {{
+            terminoBusqueda
+              ? 'No se encontraron aulas que coincidan con tu búsqueda.'
+              : 'Comienza agregando tu primera aula y asignándola al edificio correspondiente.'
+          }}
+        </p>
+        <div class="empty-actions">
+          <button v-if="terminoBusqueda" type="button" class="btn-secondary" @click="limpiarBusqueda">
+            <i class="fas fa-rotate-left"></i> Limpiar búsqueda
+          </button>
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -233,7 +260,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} aula</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button type="button" class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -285,7 +312,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from '../../utils/axios-config'
 import '../../assets/styles.css'
@@ -307,6 +334,7 @@ const modoEdicion = ref(false)
 const aulaEditando = ref(null)
 const terminoBusqueda = ref('')
 const edificioAbierto = ref({})
+const fileInputRef = ref(null)
 
 // Paginación por cada edificio
 const paginasEdificios = ref({})
@@ -319,6 +347,22 @@ const formAula = ref({
   ubicacion: '',
   id_edificio: ''
 })
+
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const escapeHtml = (valor) =>
+  String(valor ?? '')
+    .replace(/&/g, String.fromCharCode(38) + 'amp;')
+    .replace(/</g, String.fromCharCode(38) + 'lt;')
+    .replace(/>/g, String.fromCharCode(38) + 'gt;')
+    .replace(/"/g, String.fromCharCode(38) + 'quot;')
+    .replace(/'/g, String.fromCharCode(38) + '#39;')
 
 /* ============ SWAL ============ */
 const swalBase = {
@@ -352,38 +396,51 @@ const alertaConfirmar = (titulo, texto) =>
   })
 
 /* ============ LÓGICA DE EDIFICIOS Y PAGINACIÓN ============ */
+const aulasFiltradasGlobal = computed(() => {
+  if (!terminoBusqueda.value.trim()) return aulas.value
+  const q = terminoBusqueda.value.toLowerCase().trim()
+  return aulas.value.filter(a => {
+    const nombreMatch = a.nombre?.toLowerCase().includes(q)
+    const abrevMatch = a.abreviatura?.toLowerCase().includes(q)
+    const ubicacionMatch = a.ubicacion?.toLowerCase().includes(q)
+    return nombreMatch || abrevMatch || ubicacionMatch
+  })
+})
+
+const totalAulasFiltradas = computed(() => aulasFiltradasGlobal.value.length)
+
 const edificiosConAulas = computed(() => {
-  let aulasFiltradas = aulas.value
-
-  if (terminoBusqueda.value.trim()) {
-    const q = terminoBusqueda.value.toLowerCase().trim()
-    aulasFiltradas = aulasFiltradas.filter(a => {
-      const nombreMatch = a.nombre?.toLowerCase().includes(q)
-      const abrevMatch = a.abreviatura?.toLowerCase().includes(q)
-      const ubicacionMatch = a.ubicacion?.toLowerCase().includes(q)
-      return nombreMatch || abrevMatch || ubicacionMatch
+  const filtradas = aulasFiltradasGlobal.value
+  return edificios.value
+    .map(edificio => {
+      const aulasDelEdificio = filtradas.filter(a => {
+        const edId = a.id_edificio ?? a.edificio?.id
+        return Number(edId) === Number(edificio.id)
+      })
+      return {
+        ...edificio,
+        aulas: aulasDelEdificio
+      }
     })
-  }
+    .filter(ed => ed.aulas.length > 0 || !terminoBusqueda.value.trim())
+})
 
-  return edificios.value.map(edificio => {
-    const aulasDelEdificio = aulasFiltradas.filter(a => {
-      const edId = a.id_edificio || a.edificio?.id
-      return edId === edificio.id
-    })
-    
-    // Inicializar página y límite si no existen
-    if (!paginasEdificios.value[edificio.id]) {
-      paginasEdificios.value[edificio.id] = 1
-    }
-    if (!porPaginaPorEdificio.value[edificio.id]) {
-      porPaginaPorEdificio.value[edificio.id] = 8
-    }
+watch(edificios, (listaEdificios) => {
+  listaEdificios.forEach(ed => {
+    if (edificioAbierto.value[ed.id] === undefined) edificioAbierto.value[ed.id] = true
+    if (!paginasEdificios.value[ed.id]) paginasEdificios.value[ed.id] = 1
+    if (!porPaginaPorEdificio.value[ed.id]) porPaginaPorEdificio.value[ed.id] = 8
+  })
+}, { immediate: true })
 
-    return {
-      ...edificio,
-      aulas: aulasDelEdificio
+watch(edificiosConAulas, (lista) => {
+  lista.forEach(ed => {
+    const totalPags = totalPaginasEdificio(ed.id, ed.aulas.length)
+    const actual = paginasEdificios.value[ed.id] || 1
+    if (actual > totalPags) {
+      paginasEdificios.value[ed.id] = totalPags
     }
-  }).filter(ed => ed.aulas.length > 0 || !terminoBusqueda.value.trim())
+  })
 })
 
 const aulasPaginadas = (idEdificio, listaAulas) => {
@@ -403,7 +460,7 @@ const cambiarPaginaEdificio = (idEdificio, nuevaPagina) => {
 }
 
 const cambiarPorPagina = (idEdificio) => {
-  paginasEdificios.value[idEdificio] = 1 // Volver a la página 1 al cambiar límite
+  paginasEdificios.value[idEdificio] = 1
 }
 
 const rangoInicio = (idEdificio, totalAulas) => {
@@ -458,12 +515,104 @@ const limpiarBusqueda = () => {
   resetearPaginacion()
 }
 
+/* ============ EXCEL ============ */
+const triggerFileInput = () => fileInputRef.value?.click()
+
+const descargarPlantilla = async () => {
+  cargandoAccion.value = true
+  try {
+    const res = await axios.get(`${API_AULAS}/plantilla`, { responseType: 'blob' })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'plantilla_aulas.xlsx'
+    a.click()
+    URL.revokeObjectURL(url)
+    alertaExito('Plantilla descargada')
+  } catch (error) {
+    await alertaError(mensajeDeError(error, 'No se pudo descargar la plantilla'))
+  } finally {
+    cargandoAccion.value = false
+  }
+}
+
+const procesarArchivoExcel = async (event) => {
+  const archivo = event.target.files?.[0]
+  if (!archivo) return
+  const formData = new FormData()
+  formData.append('file', archivo)
+  cargandoAccion.value = true
+
+  try {
+    const res = await axios.post(`${API_AULAS}/importar`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    const info = res.data?.data ?? res.data ?? {}
+    const detallesErrores = Array.isArray(info.detallesErrores) ? info.detallesErrores : []
+
+    let htmlErrores = ''
+    if (detallesErrores.length > 0) {
+      htmlErrores = `
+        <div style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 15px; max-height: 250px; overflow-y: auto;">
+          <h4 style="color: #ef4444; margin-bottom: 10px; font-size: 0.9rem; text-align: left;">Registros fallidos (${detallesErrores.length}):</h4>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left;">
+            <thead>
+              <tr style="background: var(--bg-hover); color: var(--text-muted);">
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Fila</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Aula</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Motivo</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detallesErrores.map(err => `
+                <tr>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-muted);">${escapeHtml(err.fila)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main); font-weight: 500;">${escapeHtml(err.nombre)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: #ef4444;">${escapeHtml(err.motivo)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `
+    }
+
+    const filasLeidas = info.totalFilasLeidas ?? info.total ?? 0
+    const insertados = info.totalInsertados ?? info.insertados ?? 0
+    const duplicados = info.omitidosPorDuplicado ?? info.duplicados ?? 0
+    const invalidos = info.omitidosPorDatosInvalidos ?? info.invalidos ?? info.omitidos ?? detallesErrores.length
+
+    await Swal.fire({
+      ...swalBase,
+      icon: detallesErrores.length > 0 ? 'warning' : 'success',
+      title: 'Resumen de importación',
+      html: `
+        <div style="text-align:left; font-size:0.93rem; line-height:1.9;">
+          <p>Filas leídas: <b>${escapeHtml(filasLeidas)}</b></p>
+          <p>Aulas agregadas: <b style="color: #16a34a;">${escapeHtml(insertados)}</b></p>
+          <p>Duplicados omitidos: <b>${escapeHtml(duplicados)}</b></p>
+          <p>Inválidos / omitidos: <b style="color: #ef4444;">${escapeHtml(invalidos)}</b></p>
+          ${htmlErrores}
+        </div>
+      `,
+      confirmButtonText: 'Entendido',
+      width: '650px',
+    })
+    await obtenerAulas()
+  } catch (err) {
+    await alertaError(mensajeDeError(err, 'No se pudo procesar el archivo.'), 'Error de importación')
+  } finally {
+    cargandoAccion.value = false
+    event.target.value = ''
+  }
+}
+
 /* ============ API ============ */
 const obtenerAulas = async () => {
   cargando.value = true
   try {
     const res = await axios.get(API_AULAS)
-    aulas.value = res.data
+    aulas.value = extraerArreglo(res.data)
   } catch (error) {
     console.error(error)
     await alertaError('No se pudieron cargar las aulas')
@@ -475,15 +624,9 @@ const obtenerAulas = async () => {
 const obtenerEdificios = async () => {
   try {
     const res = await axios.get(API_EDIFICIOS)
-    edificios.value = res.data
-    edificios.value.forEach(ed => {
-      edificioAbierto.value[ed.id] = true
-      paginasEdificios.value[ed.id] = 1
-      porPaginaPorEdificio.value[ed.id] = 8
-    })
+    edificios.value = extraerArreglo(res.data)
   } catch (error) {
-    console.error(error)
-    console.warn('No se pudieron cargar los edificios')
+    console.warn('No se pudieron cargar los edificios:', error)
   }
 }
 
@@ -491,12 +634,12 @@ const obtenerEdificios = async () => {
 const abrirFormularioNuevo = () => {
   modoEdicion.value = false
   aulaEditando.value = null
-  formAula.value = { 
-    nombre: '', 
-    abreviatura: '', 
-    capacidad: '', 
-    ubicacion: '', 
-    id_edificio: '' 
+  formAula.value = {
+    nombre: '',
+    abreviatura: '',
+    capacidad: '',
+    ubicacion: '',
+    id_edificio: ''
   }
   mostrarFormulario.value = true
 }
@@ -507,9 +650,9 @@ const editarAula = (aula) => {
   formAula.value = {
     nombre: aula.nombre || '',
     abreviatura: aula.abreviatura || '',
-    capacidad: aula.capacidad || '',
+    capacidad: aula.capacidad ?? '',
     ubicacion: aula.ubicacion || '',
-    id_edificio: aula.id_edificio || aula.edificio?.id || ''
+    id_edificio: aula.id_edificio ?? aula.edificio?.id ?? ''
   }
   mostrarFormulario.value = true
 }
@@ -517,11 +660,19 @@ const editarAula = (aula) => {
 const guardarAula = async () => {
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
+  const payload = {
+    nombre: formAula.value.nombre.trim(),
+    abreviatura: formAula.value.abreviatura.trim() || null,
+    capacidad: Number(formAula.value.capacidad),
+    ubicacion: formAula.value.ubicacion,
+    id_edificio: Number(formAula.value.id_edificio)
+  }
+
   try {
     if (eraEdicion) {
-      await axios.patch(`${API_AULAS}/${aulaEditando.value}`, formAula.value)
+      await axios.patch(`${API_AULAS}/${aulaEditando.value}`, payload)
     } else {
-      await axios.post(API_AULAS, formAula.value)
+      await axios.post(API_AULAS, payload)
     }
     cerrarFormulario()
     alertaExito(eraEdicion ? 'Actualizado' : 'Agregado')
@@ -615,8 +766,15 @@ onMounted(async () => {
 .toolbar-actions { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
+
+.btn-icon {
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-muted);
+  border-radius: 8px; cursor: pointer; transition: all 0.15s ease;
+}
+.btn-icon:hover { background: var(--bg-hover); color: #0284c7; border-color: #3ABEF9; }
 
 /* ============ BUSCADOR ============ */
 .search-bar { position: relative; margin-bottom: 20px; }
@@ -642,6 +800,7 @@ onMounted(async () => {
 .edificio-header:hover { background: var(--bg-tab); }
 .edificio-title-info { display: flex; align-items: center; gap: 12px; }
 .edificio-body { padding: 0; background: var(--bg-card); }
+.empty-edificio { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 28px 20px; color: var(--text-muted); font-size: 0.86rem; }
 
 /* ============ TABLA ============ */
 .tabla { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
@@ -696,6 +855,7 @@ onMounted(async () => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ============ LOADING ============ */
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }

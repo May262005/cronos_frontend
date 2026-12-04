@@ -1,23 +1,14 @@
 <template>
   <div class="psicologia-container">
-    <nav class="nav">
-      <div class="nav-container">
-        <router-link to="/alumno" class="nav-figure">
-          <img src="../../imagenes/logo.png" class="nav-logo" alt="Logo Cronos" />
-        </router-link>
-        <ul class="nav-list">
-          <li class="nav-item"><router-link to="/alumno" class="nav-link">Inicio</router-link></li>
-          <li class="nav-item"><router-link to="/alumno/perfil" class="nav-link">Perfil</router-link></li>
-        </ul>
-      </div>
-    </nav>
-
     <main class="psicologia-main">
       <div class="psicologia-header">
-        <button @click="goBack" class="btn-back-icon" title="Volver al Inicio">
+        <button type="button" @click="goBack" class="btn-back-icon" title="Volver al Inicio">
           <i class="fas fa-arrow-left"></i>
         </button>
         <div class="header-text">
+          <div class="header-eyebrow">
+            <span class="dot"></span> BIENESTAR ESTUDIANTIL
+          </div>
           <h1>Atención Psicológica</h1>
           <p>Un espacio seguro para tu bienestar emocional. Sesiones de 60 minutos.</p>
         </div>
@@ -33,30 +24,64 @@
 
           <form @submit.prevent="confirmarCita">
             <div class="form-group">
-              <label>Especialista</label>
-              <select v-model="form.id_profesor" required>
+              <label for="select-psicologo">Especialista *</label>
+              <select
+                id="select-psicologo"
+                v-model="form.id_profesor"
+                @change="onPsicologoChange"
+                required
+              >
                 <option value="" disabled>Selecciona un psicólogo(a)</option>
                 <option v-for="psi in psicologos" :key="psi.id" :value="psi.id">
-                  {{ psi.titulo }} {{ psi.usuario?.nombre }} {{ psi.usuario?.apellido_paterno }}
+                  {{ psi.titulo ? `${psi.titulo} ` : '' }}{{ psi.usuario?.nombre }} {{ psi.usuario?.apellido_paterno }}
                 </option>
               </select>
             </div>
 
             <div class="form-group">
-              <label>Motivo de consulta (Confidencial)</label>
-              <textarea v-model="form.motivo_consulta" placeholder="¿En qué podemos apoyarte hoy?" rows="3"></textarea>
+              <label for="textarea-motivo">Motivo de consulta (Confidencial)</label>
+              <textarea
+                id="textarea-motivo"
+                v-model.trim="form.motivo_consulta"
+                placeholder="¿En qué podemos apoyarte hoy?"
+                rows="3"
+              ></textarea>
             </div>
 
             <div class="form-row">
               <div class="form-group">
-                <label>Fecha sugerida</label>
-                <input v-model="form.fecha_cita" type="date" :min="fechaMinima" required />
+                <label for="input-fecha-cita">Fecha sugerida *</label>
+                <input
+                  id="input-fecha-cita"
+                  v-model="form.fecha_cita"
+                  type="date"
+                  :min="fechaMinima"
+                  @change="cargarHorariosDisponibles"
+                  required
+                />
               </div>
 
               <div class="form-group">
-                <label>Hora disponible</label>
-                <select v-model="form.hora_cita" required>
-                  <option value="" disabled>Elegir horario</option>
+                <label for="select-hora-cita">Hora disponible *</label>
+                <select
+                  id="select-hora-cita"
+                  v-model="form.hora_cita"
+                  :disabled="!form.id_profesor || !form.fecha_cita || cargandoHorarios || !horariosDisponibles.length"
+                  required
+                >
+                  <option value="" disabled>
+                    {{
+                      !form.id_profesor
+                        ? 'Selecciona especialista'
+                        : !form.fecha_cita
+                          ? 'Selecciona fecha primero'
+                          : cargandoHorarios
+                            ? 'Cargando horarios...'
+                            : horariosDisponibles.length
+                              ? 'Elegir horario'
+                              : 'Sin horarios disponibles'
+                    }}
+                  </option>
                   <option v-for="h in horariosDisponibles" :key="h" :value="h">
                     {{ h }} - {{ calcularHoraFin(h) }}
                   </option>
@@ -71,11 +96,12 @@
 
             <div class="form-buttons">
               <button type="submit" class="btn-primary" :disabled="enviando">
-                <i class="fas fa-check"></i>
-                {{ enviando ? 'Agendando...' : 'Confirmar Cita' }}
+                <i :class="enviando ? 'fas fa-spinner fa-spin' : 'fas fa-check'"></i>
+                <span>{{ enviando ? 'Agendando...' : 'Confirmar Cita' }}</span>
               </button>
-              <button type="button" class="btn-secondary" @click="resetForm">
-                <i class="fas fa-times"></i> Cancelar
+              <button type="button" class="btn-secondary" @click="resetForm" :disabled="enviando">
+                <i class="fas fa-times"></i>
+                <span>Cancelar</span>
               </button>
             </div>
           </form>
@@ -106,7 +132,7 @@
                 <tr v-for="cita in historialCitas" :key="cita.id">
                   <td data-label="Psicólogo(a)">
                     <div class="date-cell">
-                      <span>{{ cita.display_psicologo }}</span>
+                      <span>{{ obtenerNombrePsicologo(cita) }}</span>
                     </div>
                   </td>
                   <td data-label="Fecha / Hora">
@@ -114,17 +140,17 @@
                       <span>{{ formatFecha(cita.fecha_cita) }}</span>
                       <small>{{ cita.hora_cita }}</small>
                     </div>
-                   </td>
+                  </td>
                   <td data-label="Motivo">{{ cita.motivo_consulta || 'No especificado' }}</td>
                   <td data-label="Estado">
-                    <span :class="['status-badge', cita.estado.toLowerCase()]">
+                    <span :class="['status-badge', normalizarEstado(cita.estado)]">
                       {{ getEstadoTexto(cita.estado) }}
                     </span>
-                   </td>
+                  </td>
                 </tr>
               </tbody>
             </table>
-            <div v-else-if="!cargandoHistorial" class="empty-history">
+            <div v-else class="empty-history">
               <i class="fas fa-calendar-check"></i>
               <p>No tienes citas registradas recientemente.</p>
             </div>
@@ -140,28 +166,33 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from '@/utils/axios-config'
 import Swal from 'sweetalert2'
+import '../../assets/styles.css'
 
 const router = useRouter()
-const goBack = () => router.push('/alumno')
+const goBack = () => router.push({ name: 'alumno-home' })
 
-// OBTENER ID DEL ESTUDIANTE DESDE id_rol (misma lógica que asesorías)
 const idEstudiante = localStorage.getItem('id_rol')
-console.log('=========================================')
-console.log('🔴 ID_ROL para psicología:', idEstudiante)
-console.log('=========================================')
 
 const psicologos = ref([])
 const historialCitas = ref([])
 const enviando = ref(false)
 const cargandoHistorial = ref(false)
-const horariosDisponibles = ref(['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00'])
+const cargandoHorarios = ref(false)
+const horariosDisponibles = ref([])
 
 const form = ref({
   id_profesor: '',
   motivo_consulta: '',
   fecha_cita: '',
-  hora_cita: ''
+  hora_cita: '',
 })
+
+const swalBase = {
+  background: 'var(--bg-card)',
+  color: 'var(--text-main)',
+  confirmButtonColor: '#3ABEF9',
+  cancelButtonColor: '#94a3b8',
+}
 
 const fechaMinima = computed(() => {
   const hoy = new Date()
@@ -172,12 +203,12 @@ const fechaMinima = computed(() => {
 const calcularHoraFin = (h) => {
   if (!h) return ''
   const [hora, min] = h.split(':')
-  return `${(parseInt(hora) + 1).toString().padStart(2, '0')}:${min}`
+  const siguienteHora = String((parseInt(hora, 10) + 1) % 24).padStart(2, '0')
+  return `${siguienteHora}:${min}`
 }
 
 const formatFecha = (fecha) => {
   if (!fecha) return ''
-  // Si es objeto Date o string ISO
   const fechaObj = new Date(fecha)
   if (!isNaN(fechaObj.getTime())) {
     return fechaObj.toLocaleDateString('es-MX')
@@ -185,15 +216,32 @@ const formatFecha = (fecha) => {
   return fecha
 }
 
-const getEstadoTexto = (estado) => {
-  const estados = {
-    'pendiente': 'Pendiente',
-    'aceptada': 'Aceptada',
-    'rechazada': 'Rechazada',
-    'finalizada': 'Finalizada',
-    'cancelada': 'Cancelada'
+const obtenerNombrePsicologo = (cita) => {
+  if (cita.display_psicologo) return cita.display_psicologo
+  const u = cita.profesor?.usuario
+  if (u) {
+    const nombreCompleto = `${u.nombre || ''} ${u.apellido_paterno || ''} ${u.apellido_materno || ''}`.trim()
+    if (nombreCompleto) return nombreCompleto
   }
-  return estados[estado.toLowerCase()] || estado
+  return 'Especialista'
+}
+
+const normalizarEstado = (estado) => {
+  const limpio = String(estado || 'pendiente').trim().toLowerCase()
+  if (limpio === 'completada') return 'finalizada'
+  if (limpio === 'cancelada') return 'rechazada'
+  return limpio
+}
+
+const getEstadoTexto = (estado) => {
+  const normalizado = normalizarEstado(estado)
+  const estados = {
+    pendiente: 'Pendiente',
+    aceptada: 'Aceptada',
+    rechazada: 'Rechazada',
+    finalizada: 'Finalizada',
+  }
+  return estados[normalizado] || normalizado
 }
 
 const resetForm = () => {
@@ -201,44 +249,85 @@ const resetForm = () => {
     id_profesor: '',
     motivo_consulta: '',
     fecha_cita: '',
-    hora_cita: ''
+    hora_cita: '',
+  }
+  horariosDisponibles.value = []
+}
+
+const onPsicologoChange = async () => {
+  form.value.hora_cita = ''
+  if (form.value.id_profesor && form.value.fecha_cita) {
+    await cargarHorariosDisponibles()
+  } else {
+    horariosDisponibles.value = []
+  }
+}
+
+const cargarHorariosDisponibles = async () => {
+  form.value.hora_cita = ''
+
+  if (!form.value.id_profesor || !form.value.fecha_cita) {
+    horariosDisponibles.value = []
+    return
+  }
+
+  cargandoHorarios.value = true
+  try {
+    const res = await axios.get('/citas-psicologia/horarios-disponibles', {
+      params: {
+        id_profesor: parseInt(form.value.id_profesor, 10),
+        fecha: form.value.fecha_cita,
+      },
+    })
+    horariosDisponibles.value = Array.isArray(res.data) ? res.data : []
+
+    if (horariosDisponibles.value.length === 0) {
+      await Swal.fire({
+        ...swalBase,
+        icon: 'info',
+        title: 'Sin horarios',
+        text: 'No hay horarios disponibles para este especialista en la fecha seleccionada',
+      })
+    }
+  } catch (error) {
+    console.error('Error cargando horarios disponibles:', error)
+    horariosDisponibles.value = []
+  } finally {
+    cargandoHorarios.value = false
   }
 }
 
 const cargarPsicologos = async () => {
   try {
     const res = await axios.get('/profesores/psicologos')
-    psicologos.value = res.data
-    console.log('✅ Psicólogos cargados:', psicologos.value.length)
+    psicologos.value = Array.isArray(res.data) ? res.data : []
   } catch (error) {
-    console.error("❌ Error cargando psicólogos", error)
-    Swal.fire('Error', 'No se pudieron cargar los psicólogos', 'error')
+    console.error('Error cargando psicólogos:', error)
+    await Swal.fire({
+      ...swalBase,
+      icon: 'error',
+      title: 'Error',
+      text: 'No se pudieron cargar los psicólogos',
+    })
   }
 }
 
 const cargarHistorialCitas = async () => {
-  if (!idEstudiante) {
-    console.error('❌ No hay id_rol en localStorage')
-    return
-  }
-  
   cargandoHistorial.value = true
   try {
-    console.log('🔍 Consultando citas para estudiante ID:', idEstudiante)
-    const res = await axios.get(`/cita-psicologica/estudiante/${idEstudiante}`)
-    
-    if (res.data && Array.isArray(res.data)) {
-      historialCitas.value = res.data
-      console.log(`✅ Historial cargado: ${historialCitas.value.length} citas`)
-    } else {
-      historialCitas.value = []
-    }
+    const res = await axios.get('/citas-psicologia/mis-citas')
+    historialCitas.value = Array.isArray(res.data) ? res.data : []
   } catch (error) {
-    console.error("❌ Error historial:", error)
+    console.error('Error historial:', error)
     historialCitas.value = []
     if (error.response?.status === 401) {
-      Swal.fire('Sesión expirada', 'Inicia sesión nuevamente', 'warning')
-      router.push('/login')
+      await Swal.fire({
+        ...swalBase,
+        icon: 'warning',
+        title: 'Sesión expirada',
+        text: 'Inicia sesión nuevamente',
+      })
+      router.push({ name: 'login' })
     }
   } finally {
     cargandoHistorial.value = false
@@ -247,51 +336,70 @@ const cargarHistorialCitas = async () => {
 
 const confirmarCita = async () => {
   if (!form.value.id_profesor || !form.value.fecha_cita || !form.value.hora_cita) {
-    Swal.fire('Campos incompletos', 'Completa todos los campos', 'warning')
+    await Swal.fire({
+      ...swalBase,
+      icon: 'warning',
+      title: 'Campos incompletos',
+      text: 'Completa todos los campos',
+    })
     return
   }
 
   if (!idEstudiante) {
-    Swal.fire('Error', 'No se encontró ID de estudiante', 'error')
+    await Swal.fire({
+      ...swalBase,
+      icon: 'error',
+      title: 'Error',
+      text: 'No se encontró ID de estudiante',
+    })
     return
   }
 
   const result = await Swal.fire({
+    ...swalBase,
     title: '¿Confirmar cita?',
     text: `Se reservará el espacio el día ${form.value.fecha_cita} a las ${form.value.hora_cita}`,
     icon: 'question',
     showCancelButton: true,
-    confirmButtonColor: '#3abef9',
     confirmButtonText: 'Sí, agendar',
-    cancelButtonText: 'Cancelar'
+    cancelButtonText: 'Cancelar',
   })
 
   if (result.isConfirmed) {
     enviando.value = true
     try {
-      // Construir fecha completa con hora
       const fechaHora = `${form.value.fecha_cita}T${form.value.hora_cita}:00`
-      
       const payload = {
-        id_estudiante: parseInt(idEstudiante),
-        id_profesor: parseInt(form.value.id_profesor),
+        id_estudiante: parseInt(idEstudiante, 10),
+        id_profesor: parseInt(form.value.id_profesor, 10),
         fecha_cita: fechaHora,
-        motivo_consulta: form.value.motivo_consulta || 'Sin motivo especificado'
+        hora_cita: form.value.hora_cita,
+        motivo_consulta: form.value.motivo_consulta || 'Sin motivo especificado',
       }
 
-      console.log('📤 Enviando payload:', payload)
-      const response = await axios.post('/cita-psicologica/agendar', payload)
-      console.log('✅ Respuesta:', response.data)
+      await axios.post('/citas-psicologia', payload)
 
-      await Swal.fire('¡Listo!', 'Tu cita ha sido agendada con éxito.', 'success')
+      await Swal.fire({
+        ...swalBase,
+        title: '¡Listo!',
+        text: 'Tu cita ha sido agendada con éxito.',
+        icon: 'success',
+      })
 
       resetForm()
       await cargarHistorialCitas()
-
     } catch (error) {
-      console.error("❌ Error al agendar:", error)
-      const msg = error.response?.data?.message || 'Error interno del servidor al procesar la cita.'
-      Swal.fire('Error', msg, 'error')
+      console.error('Error al agendar:', error)
+      const rawMsg = error.response?.data?.message
+      const msg = Array.isArray(rawMsg)
+        ? rawMsg.join(', ')
+        : rawMsg || 'Error interno del servidor al procesar la cita.'
+      await Swal.fire({
+        ...swalBase,
+        icon: 'error',
+        title: 'Error',
+        text: msg,
+      })
     } finally {
       enviando.value = false
     }
@@ -299,8 +407,6 @@ const confirmarCita = async () => {
 }
 
 onMounted(() => {
-  console.log('🚀 INICIANDO COMPONENTE DE PSICOLOGÍA')
-  console.log('👨‍🎓 ID Estudiante (id_rol):', idEstudiante)
   cargarPsicologos()
   cargarHistorialCitas()
 })
@@ -308,17 +414,17 @@ onMounted(() => {
 
 <style scoped>
 .psicologia-container {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  min-height: calc(100vh - 72px);
+  background: var(--bg-body);
+  transition: background-color 0.25s ease;
 }
 
 .psicologia-main {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 40px 20px;
+  padding: 36px 24px 56px;
 }
 
-/* Header con botón regresar */
 .psicologia-header {
   display: flex;
   align-items: center;
@@ -331,32 +437,23 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: white;
-  color: #3abef9;
+  width: 42px;
+  height: 42px;
+  background: var(--bg-card);
+  color: #3ABEF9;
   border-radius: 50%;
-  border: 1px solid #e2e8f0;
-  transition: all 0.3s ease;
+  border: 1px solid var(--border-color);
+  transition: all 0.25s ease;
   cursor: pointer;
   flex-shrink: 0;
 }
 
-.btn-back-icon i {
-  font-size: 1rem;
-  transition: transform 0.3s ease;
-}
-
 .btn-back-icon:hover {
-  background: #3abef9;
-  color: white;
-  border-color: #3abef9;
+  background: #3ABEF9;
+  color: #ffffff;
+  border-color: #3ABEF9;
   transform: translateX(-3px);
-  box-shadow: 0 4px 10px rgba(58, 190, 249, 0.25);
-}
-
-.btn-back-icon:hover i {
-  transform: translateX(-2px);
+  box-shadow: 0 4px 12px rgba(58, 190, 249, 0.25);
 }
 
 .header-text {
@@ -364,68 +461,90 @@ onMounted(() => {
   text-align: center;
 }
 
+.header-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #3ABEF9;
+  letter-spacing: 0.12em;
+  margin-bottom: 8px;
+}
+
+.header-eyebrow .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3ABEF9;
+  box-shadow: 0 0 0 3px rgba(58, 190, 249, 0.2);
+}
+
 .header-text h1 {
   font-size: 2rem;
-  color: #2c3e50;
-  margin-bottom: 5px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin: 0 0 5px;
 }
 
 .header-text p {
-  color: #7f8c8d;
+  color: var(--text-muted);
   margin: 0;
+  font-size: 0.94rem;
 }
 
 .header-spacer {
-  width: 40px;
+  width: 42px;
   flex-shrink: 0;
 }
 
 .psicologia-grid {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
-  gap: 30px;
+  gap: 28px;
 }
 
 .psicologia-card {
-  background: white;
+  background: var(--bg-card);
   border-radius: 20px;
-  padding: 30px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-  border: 1px solid #f0f0f0;
+  padding: 28px;
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border-color);
 }
 
 .card-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 25px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #eef2f6;
+  margin-bottom: 24px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .card-header i {
-  font-size: 1.5rem;
-  color: #3abef9;
+  font-size: 1.4rem;
+  color: #3ABEF9;
 }
 
 .card-header h2 {
-  font-size: 1.3rem;
+  font-size: 1.25rem;
+  font-weight: 700;
   margin: 0;
-  color: #2c3e50;
+  color: var(--text-main);
 }
 
 .historial-count {
   margin-left: auto;
-  background: #e0f2fe;
-  color: #0369a1;
-  padding: 4px 10px;
+  background: rgba(58, 190, 249, 0.14);
+  color: #0284c7;
+  padding: 4px 12px;
   border-radius: 20px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .form-group {
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   display: flex;
   flex-direction: column;
 }
@@ -434,25 +553,27 @@ onMounted(() => {
   font-weight: 600;
   font-size: 0.85rem;
   margin-bottom: 8px;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .form-group select,
 .form-group input,
 .form-group textarea {
-  padding: 12px 15px;
-  border: 1px solid #e2e8f0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   font-size: 0.9rem;
-  transition: all 0.2s;
+  background: var(--bg-input);
+  color: var(--text-main);
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .form-group select:focus,
 .form-group input:focus,
 .form-group textarea:focus {
   outline: none;
-  border-color: #3abef9;
-  box-shadow: 0 0 0 3px rgba(58, 190, 249, 0.1);
+  border-color: #3ABEF9;
+  box-shadow: 0 0 0 3px rgba(58, 190, 249, 0.14);
 }
 
 .form-row {
@@ -462,34 +583,38 @@ onMounted(() => {
 }
 
 .info-alert {
-  background: #f0f9ff;
-  border-left: 4px solid #3abef9;
-  padding: 12px;
+  background: rgba(58, 190, 249, 0.12);
+  border-left: 4px solid #3ABEF9;
+  padding: 12px 14px;
   border-radius: 8px;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 20px 0;
+  margin: 18px 0 22px;
   font-size: 0.85rem;
-  color: #0369a1;
+  color: var(--text-main);
+}
+
+.info-alert i {
+  color: #3ABEF9;
 }
 
 .form-buttons {
   display: flex;
-  gap: 15px;
-  margin-top: 10px;
+  gap: 14px;
+  margin-top: 8px;
 }
 
 .btn-primary {
   flex: 2;
-  background: #3abef9;
-  color: white;
+  background: #3ABEF9;
+  color: #ffffff;
   border: none;
-  padding: 12px;
+  padding: 12px 18px;
   border-radius: 10px;
   font-weight: 600;
   cursor: pointer;
-  transition: 0.2s;
+  transition: background-color 0.2s, transform 0.15s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -497,7 +622,7 @@ onMounted(() => {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #0ea5e9;
+  background: #0284c7;
   transform: translateY(-1px);
 }
 
@@ -508,21 +633,23 @@ onMounted(() => {
 
 .btn-secondary {
   flex: 1;
-  background: #f1f5f9;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
-  padding: 12px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  padding: 12px 18px;
   border-radius: 10px;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: 0.2s;
+  transition: background-color 0.2s;
 }
 
-.btn-secondary:hover {
-  background: #e2e8f0;
+.btn-secondary:hover:not(:disabled) {
+  background: var(--border-color);
+  color: var(--text-main);
 }
 
 .table-container {
@@ -536,27 +663,28 @@ onMounted(() => {
   padding: 4px 12px;
   border-radius: 20px;
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
 .status-badge.pendiente {
-  background: #fff7ed;
+  background: rgba(234, 88, 12, 0.14);
   color: #ea580c;
 }
 
 .status-badge.aceptada {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: rgba(2, 132, 199, 0.14);
+  color: #0284c7;
 }
 
 .status-badge.finalizada {
-  background: #f0fdf4;
+  background: rgba(22, 163, 74, 0.14);
   color: #16a34a;
 }
 
-.status-badge.rechazada, .status-badge.cancelada {
-  background: #fef2f2;
+.status-badge.rechazada,
+.status-badge.cancelada {
+  background: rgba(220, 38, 38, 0.14);
   color: #dc2626;
 }
 
@@ -569,23 +697,23 @@ onMounted(() => {
 .historial-table th {
   text-align: left;
   padding: 12px;
-  background: #f8fafc;
-  color: #475569;
-  font-weight: 600;
-  border-bottom: 2px solid #e2e8f0;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-weight: 700;
+  border-bottom: 2px solid var(--border-color);
   position: sticky;
   top: 0;
   z-index: 10;
 }
 
 .historial-table td {
-  padding: 15px 12px;
-  border-bottom: 1px solid #e2e8f0;
-  color: #334155;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-main);
 }
 
 .historial-table tbody tr:hover {
-  background-color: #f8fafc;
+  background-color: var(--bg-hover);
 }
 
 .date-cell {
@@ -594,27 +722,27 @@ onMounted(() => {
 }
 
 .date-cell span {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .date-cell small {
-  font-size: 0.7rem;
-  color: #3abef9;
-  font-weight: 500;
+  font-size: 0.74rem;
+  color: #3ABEF9;
+  font-weight: 600;
 }
 
 .empty-history,
 .loading-history {
   text-align: center;
-  padding: 50px 20px;
-  color: #94a3b8;
+  padding: 48px 20px;
+  color: var(--text-muted);
 }
 
 .empty-history i,
 .loading-history i {
-  font-size: 3rem;
-  margin-bottom: 15px;
-  color: #cbd5e1;
+  font-size: 2.8rem;
+  margin-bottom: 14px;
+  color: var(--text-light);
 }
 
 .empty-history p,
@@ -627,11 +755,14 @@ onMounted(() => {
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-/* Responsive */
 @media (max-width: 900px) {
   .psicologia-grid {
     grid-template-columns: 1fr;
@@ -639,7 +770,7 @@ onMounted(() => {
   }
 
   .psicologia-main {
-    padding: 20px 15px;
+    padding: 24px 16px 40px;
   }
 }
 
@@ -663,7 +794,7 @@ onMounted(() => {
   .header-text {
     flex: none;
     width: 100%;
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .header-text h1 {
@@ -689,10 +820,11 @@ onMounted(() => {
 
   .historial-table tbody tr {
     display: block;
-    margin-bottom: 15px;
-    border: 1px solid #e2e8f0;
+    margin-bottom: 14px;
+    border: 1px solid var(--border-color);
     border-radius: 12px;
     padding: 10px;
+    background: var(--bg-card);
   }
 
   .historial-table td {
@@ -701,7 +833,7 @@ onMounted(() => {
     align-items: center;
     padding: 8px 12px;
     text-align: right;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border-color);
   }
 
   .historial-table td:last-child {
@@ -710,8 +842,8 @@ onMounted(() => {
 
   .historial-table td::before {
     content: attr(data-label);
-    font-weight: 600;
-    color: #334155;
+    font-weight: 700;
+    color: var(--text-muted);
     text-align: left;
     margin-right: 15px;
   }

@@ -18,7 +18,7 @@
             <span class="dot"></span> GESTIÓN ACADÉMICA
           </div>
           <h1>Directorio de Grupos</h1>
-          <p>Administración de secciones y grupos académicos</p>
+          <p>{{ gruposFiltrados.length }} {{ gruposFiltrados.length === 1 ? 'grupo' : 'grupos' }} · Administración de secciones y grupos académicos</p>
         </div>
         <div class="header-spacer"></div>
       </div>
@@ -27,28 +27,32 @@
       <div class="toolbar">
         <div class="tabs">
           <button
-            @click="turnoFiltroSeleccionado = 'todos'"
+            type="button"
+            @click="cambiarTurnoFiltro('todos')"
             :class="['tab', { active: turnoFiltroSeleccionado === 'todos' }]"
           >
             <i class="fas fa-users"></i>
             <span>Todos</span>
+            <span class="tab-count">{{ grupos.length }}</span>
           </button>
           <button
             v-for="turno in turnos"
             :key="turno.id"
-            @click="turnoFiltroSeleccionado = turno.id"
+            type="button"
+            @click="cambiarTurnoFiltro(turno.id)"
             :class="['tab', { active: turnoFiltroSeleccionado === turno.id }]"
           >
             <i class="fas fa-clock"></i>
             <span>{{ turno.nombre }}</span>
+            <span class="tab-count">{{ contarPorTurno(turno.id) }}</span>
           </button>
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-icon" title="Descargar plantilla" @click="descargarPlantilla">
+          <button type="button" class="btn-icon" title="Descargar plantilla" @click="descargarPlantilla">
             <i class="fas fa-download"></i>
           </button>
-          <button class="btn-icon" title="Importar Excel" @click="triggerFileInput">
+          <button type="button" class="btn-icon" title="Importar Excel" @click="triggerFileInput">
             <i class="fas fa-file-arrow-up"></i>
           </button>
           <input
@@ -58,7 +62,7 @@
             accept=".xlsx, .xls, .csv"
             @change="procesarArchivoExcel"
           />
-          <button class="btn-primary" @click="abrirFormularioNuevo">
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
             <i class="fas fa-plus"></i> Nuevo grupo
           </button>
         </div>
@@ -71,9 +75,9 @@
           v-model="terminoBusqueda"
           @input="paginaActual = 1"
           type="text"
-          placeholder="Buscar por nombre, abreviatura o división…"
+          placeholder="Buscar por nombre, abreviatura, división o tutor…"
         />
-        <button v-if="terminoBusqueda" @click="limpiarBusqueda" class="clear-search">
+        <button v-if="terminoBusqueda" type="button" @click="limpiarBusqueda" class="clear-search">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -99,10 +103,10 @@
           </thead>
           <tbody>
             <tr v-for="grupo in gruposPaginados" :key="grupo.id">
-              <td>
+              <td data-label="Grupo">
                 <div class="persona">
                   <div class="avatar" :style="{ backgroundColor: grupo.color_identificador || '#3ABEF9' }">
-                    {{ grupo.nombre.charAt(0).toUpperCase() }}
+                    {{ (grupo.nombre || '?').charAt(0).toUpperCase() }}
                   </div>
                   <div class="persona-info">
                     <span class="persona-nombre">{{ grupo.nombre }}</span>
@@ -110,30 +114,29 @@
                   </div>
                 </div>
               </td>
-              <td>
-                <span class="chip chip-turno">{{ grupo.grado }}°</span>
+              <td data-label="Grado">
+                <span class="chip chip-turno">{{ grupo.grado ?? '—' }}°</span>
               </td>
-              <td>
-                <span class="chip chip-prof">{{ grupo.division?.nombre || '—' }}</span>
+              <td data-label="División">
+                <span class="chip chip-prof">{{ grupo.division?.nombre || obtenerNombreDivision(grupo.id_division) }}</span>
               </td>
-              <td>
+              <td data-label="Turno">
                 <span class="chip chip-division">
                   <span class="chip-dot"></span>
-                  {{ grupo.turno?.nombre || '—' }}
+                  {{ grupo.turno?.nombre || obtenerNombreTurno(grupo.id_turno) }}
                 </span>
               </td>
-              <td>
+              <td data-label="Tutor">
                 <span class="texto-secundario">
-                  {{ grupo.tutor?.usuario?.nombre || 'Sin tutor' }}
-                  {{ grupo.tutor?.usuario?.apellido_paterno || '' }}
+                  {{ obtenerNombreTutor(grupo) }}
                 </span>
               </td>
-              <td class="col-acciones">
+              <td data-label="Acciones" class="col-acciones">
                 <div class="acciones">
-                  <button @click="editarGrupo(grupo)" title="Editar">
+                  <button type="button" @click="editarGrupo(grupo)" title="Editar">
                     <i class="fas fa-pen"></i>
                   </button>
-                  <button @click="eliminarGrupo(grupo.id)" title="Eliminar" class="danger">
+                  <button type="button" @click="eliminarGrupo(grupo.id)" title="Eliminar" class="danger">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -163,24 +166,24 @@
               </select>
             </label>
 
-            <button class="page-btn" :disabled="paginaActual === 1" @click="paginaActual = 1" title="Primera">
+            <button type="button" class="page-btn" :disabled="paginaActual === 1" @click="paginaActual = 1" title="Primera">
               <i class="fas fa-angle-double-left"></i>
             </button>
-            <button class="page-btn" :disabled="paginaActual === 1" @click="paginaActual--" title="Anterior">
+            <button type="button" class="page-btn" :disabled="paginaActual === 1" @click="paginaActual--" title="Anterior">
               <i class="fas fa-angle-left"></i>
             </button>
 
             <template v-for="(p, idx) in paginasVisibles" :key="idx">
               <span v-if="p === '...'" class="page-dots">…</span>
-              <button v-else :class="['page-btn', { active: p === paginaActual }]" @click="paginaActual = p">
+              <button v-else type="button" :class="['page-btn', { active: p === paginaActual }]" @click="paginaActual = p">
                 {{ p }}
               </button>
             </template>
 
-            <button class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual++" title="Siguiente">
+            <button type="button" class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual++" title="Siguiente">
               <i class="fas fa-angle-right"></i>
             </button>
-            <button class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual = totalPaginas" title="Última">
+            <button type="button" class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual = totalPaginas" title="Última">
               <i class="fas fa-angle-double-right"></i>
             </button>
           </div>
@@ -191,11 +194,21 @@
         <div class="empty-icon">
           <i class="fas fa-folder-open"></i>
         </div>
-        <h3>Sin registros aún</h3>
-        <p>No se encontraron grupos que coincidan con la búsqueda o filtros.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <h3>{{ terminoBusqueda || turnoFiltroSeleccionado !== 'todos' ? 'Sin coincidencias' : 'Sin registros aún' }}</h3>
+        <p>No se encontraron grupos que coincidan con la búsqueda o filtros actuales.</p>
+        <div class="empty-actions">
+          <button
+            v-if="terminoBusqueda || turnoFiltroSeleccionado !== 'todos'"
+            type="button"
+            class="btn-secondary"
+            @click="limpiarFiltros"
+          >
+            <i class="fas fa-rotate-left"></i> Limpiar filtros
+          </button>
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -205,7 +218,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} grupo</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button type="button" class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -221,7 +234,7 @@
               </div>
               <div class="field">
                 <label>Grado *</label>
-                <input v-model="formGrupo.grado" type="number" placeholder="Ej. 10" min="1" max="12" required />
+                <input v-model.number="formGrupo.grado" type="number" placeholder="Ej. 10" min="1" max="12" required />
               </div>
               <div class="field">
                 <label>División Académica *</label>
@@ -246,7 +259,7 @@
                 <select v-model.number="formGrupo.tutor_id" required>
                   <option value="" disabled>Seleccione un tutor</option>
                   <option v-for="profesor in profesores" :key="profesor.id" :value="profesor.id">
-                    {{ profesor.usuario?.nombre }} {{ profesor.usuario?.apellido_paterno }}
+                    {{ profesor.usuario?.nombre || profesor.nombre || '' }} {{ profesor.usuario?.apellido_paterno || profesor.apellido_paterno || '' }}
                   </option>
                 </select>
               </div>
@@ -310,12 +323,58 @@ const porPagina = ref(15)
 const formGrupo = ref({
   nombre: '',
   abreviatura: '',
-  grado: '',          
+  grado: '',
   id_division: '',
   id_turno: '',
   tutor_id: '',
   color_identificador: '#88B7F3'
 })
+
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const escapeHtml = (valor) =>
+  String(valor ?? '')
+    .replace(/&/g, String.fromCharCode(38) + 'amp;')
+    .replace(/</g, String.fromCharCode(38) + 'lt;')
+    .replace(/>/g, String.fromCharCode(38) + 'gt;')
+    .replace(/"/g, String.fromCharCode(38) + 'quot;')
+    .replace(/'/g, String.fromCharCode(38) + '#39;')
+
+const contarPorTurno = (idTurno) =>
+  grupos.value.filter(g => Number(g.id_turno ?? g.turno?.id) === Number(idTurno)).length
+
+const cambiarTurnoFiltro = (valor) => {
+  turnoFiltroSeleccionado.value = valor
+  paginaActual.value = 1
+}
+
+const obtenerNombreDivision = (id) => {
+  if (!id) return '—'
+  return divisiones.value.find(d => Number(d.id) === Number(id))?.nombre || '—'
+}
+
+const obtenerNombreTurno = (id) => {
+  if (!id) return '—'
+  return turnos.value.find(t => Number(t.id) === Number(id))?.nombre || '—'
+}
+
+const obtenerNombreTutor = (grupo) => {
+  const u = grupo?.tutor?.usuario
+  if (u) {
+    return [u.nombre, u.apellido_paterno].filter(Boolean).join(' ') || 'Sin tutor'
+  }
+  const prof = profesores.value.find(p => Number(p.id) === Number(grupo?.tutor_id ?? grupo?.tutor?.id))
+  if (prof?.usuario) {
+    return [prof.usuario.nombre, prof.usuario.apellido_paterno].filter(Boolean).join(' ') || 'Sin tutor'
+  }
+  return 'Sin tutor'
+}
 
 /* ============ SWAL ============ */
 const swalBase = {
@@ -354,18 +413,18 @@ const gruposFiltrados = computed(() => {
 
   if (turnoFiltroSeleccionado.value !== 'todos') {
     filtrados = filtrados.filter(g => {
-      const gTurnoId = g.id_turno || g.turno?.id
-      return gTurnoId === turnoFiltroSeleccionado.value
+      const gTurnoId = g.id_turno ?? g.turno?.id
+      return Number(gTurnoId) === Number(turnoFiltroSeleccionado.value)
     })
   }
 
   if (terminoBusqueda.value.trim()) {
     const q = terminoBusqueda.value.toLowerCase().trim()
     filtrados = filtrados.filter(g => {
-      const nombreMatch = g.nombre?.toLowerCase().includes(q)
-      const abrevMatch = g.abreviatura?.toLowerCase().includes(q)
-      const divisionMatch = g.division?.nombre?.toLowerCase().includes(q)
-      return nombreMatch || abrevMatch || divisionMatch
+      const nombreDivision = g.division?.nombre || obtenerNombreDivision(g.id_division)
+      const nombreTutor = obtenerNombreTutor(g)
+      const campos = [g.nombre, g.abreviatura, nombreDivision, nombreTutor]
+      return campos.some(v => (v || '').toString().toLowerCase().includes(q))
     })
   }
 
@@ -418,12 +477,18 @@ const limpiarBusqueda = () => {
   paginaActual.value = 1
 }
 
+const limpiarFiltros = () => {
+  terminoBusqueda.value = ''
+  turnoFiltroSeleccionado.value = 'todos'
+  paginaActual.value = 1
+}
+
 /* ============ API ============ */
 const obtenerGrupos = async () => {
   cargando.value = true
   try {
     const res = await axios.get(API_GRUPOS)
-    grupos.value = res.data
+    grupos.value = extraerArreglo(res.data)
   } catch (error) {
     console.error(error)
     await alertaError('No se pudieron cargar los grupos')
@@ -435,68 +500,114 @@ const obtenerGrupos = async () => {
 const obtenerDivisiones = async () => {
   try {
     const res = await axios.get(API_DIVISIONES)
-    divisiones.value = res.data
+    divisiones.value = extraerArreglo(res.data)
   } catch (error) {
-    console.warn('No se pudieron cargar las divisiones')
+    console.warn('No se pudieron cargar las divisiones:', error)
   }
 }
 
 const obtenerTurnos = async () => {
   try {
     const res = await axios.get(API_TURNOS)
-    turnos.value = res.data
+    turnos.value = extraerArreglo(res.data)
   } catch (error) {
-    console.warn('No se pudieron cargar los turnos')
+    console.warn('No se pudieron cargar los turnos:', error)
   }
 }
 
 const obtenerProfesores = async () => {
   try {
     const res = await axios.get(API_PROFESORES)
-    profesores.value = res.data
+    profesores.value = extraerArreglo(res.data)
   } catch (error) {
-    console.warn('No se pudieron cargar los profesores')
+    console.warn('No se pudieron cargar los profesores:', error)
   }
 }
 
-/* ============ EXCEL ============ */
-const triggerFileInput = () => fileInputRef.value.click()
+/* ============ PLANTILLA E IMPORTACIÓN EXCEL ============ */
+const triggerFileInput = () => fileInputRef.value?.click()
 
-const descargarPlantilla = () => {
-  const csvContent = "Nombre,Abreviatura,Grado,Division ID,Turno ID,Tutor ID,Color\nIDGS16,IDGS16,10,1,1,1,#3ABEF9\nIDGS17,IDGS17,9,2,2,2,#88B7F3";
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  link.setAttribute("href", url);
-  link.setAttribute("download", "plantilla_grupos.csv");
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+const descargarPlantilla = async () => {
+  cargandoAccion.value = true
+  try {
+    const res = await axios.get(`${API_GRUPOS}/plantilla`, { responseType: 'blob' })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'plantilla_grupos.xlsx'
+    a.click()
+    URL.revokeObjectURL(url)
+    alertaExito('Plantilla descargada')
+  } catch (error) {
+    await alertaError(mensajeDeError(error, 'No se pudo descargar la plantilla'))
+  } finally {
+    cargandoAccion.value = false
+  }
 }
 
 const procesarArchivoExcel = async (event) => {
-  const archivo = event.target.files[0]
+  const archivo = event.target.files?.[0]
   if (!archivo) return
   const formData = new FormData()
   formData.append('file', archivo)
   cargandoAccion.value = true
+
   try {
     const res = await axios.post(`${API_GRUPOS}/importar`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
-    const info = res.data.data
+    const info = res.data?.data ?? res.data ?? {}
+    const detallesErrores = Array.isArray(info.detallesErrores) ? info.detallesErrores : []
+
+    let htmlErrores = ''
+    if (detallesErrores.length > 0) {
+      htmlErrores = `
+        <div style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 15px; max-height: 250px; overflow-y: auto;">
+          <h4 style="color: #ef4444; margin-bottom: 10px; font-size: 0.9rem; text-align: left;">Registros fallidos (${detallesErrores.length}):</h4>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left;">
+            <thead>
+              <tr style="background: var(--bg-hover); color: var(--text-muted);">
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Fila</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Grupo</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Abreviatura</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Motivo</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detallesErrores.map(err => `
+                <tr>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-muted);">${escapeHtml(err.fila)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main); font-weight: 500;">${escapeHtml(err.nombre)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main);">${escapeHtml(err.abreviatura)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: #ef4444;">${escapeHtml(err.motivo)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `
+    }
+
+    const filasLeidas = info.totalFilasLeidas ?? info.total ?? 0
+    const insertados = info.totalInsertados ?? info.insertados ?? 0
+    const duplicados = info.omitidosPorDuplicado ?? info.duplicados ?? 0
+    const invalidos = info.omitidosPorDatosInvalidos ?? info.invalidos ?? info.omitidos ?? detallesErrores.length
+
     await Swal.fire({
       ...swalBase,
-      icon: 'success',
-      title: 'Importación exitosa',
+      icon: detallesErrores.length > 0 ? 'warning' : 'success',
+      title: 'Resumen de importación',
       html: `
         <div style="text-align:left; font-size:0.93rem; line-height:1.9;">
-          <p>Filas leídas: <b>${info.totalFilasLeidas}</b></p>
-          <p>Grupos agregados: <b>${info.totalInsertados}</b></p>
-          <p>Omitidos: <b>${info.omitidos}</b></p>
+          <p>Filas leídas: <b>${escapeHtml(filasLeidas)}</b></p>
+          <p>Grupos agregados: <b style="color: #16a34a;">${escapeHtml(insertados)}</b></p>
+          <p>Duplicados omitidos: <b>${escapeHtml(duplicados)}</b></p>
+          <p>Inválidos / omitidos: <b style="color: #ef4444;">${escapeHtml(invalidos)}</b></p>
+          ${htmlErrores}
         </div>
       `,
-      confirmButtonText: 'OK',
+      confirmButtonText: 'Entendido',
+      width: '650px',
     })
     await obtenerGrupos()
   } catch (err) {
@@ -507,7 +618,7 @@ const procesarArchivoExcel = async (event) => {
   }
 }
 
-/* ============ ACCIONES ============ */
+/* ============ ACCIONES CRUD ============ */
 const abrirFormularioNuevo = () => {
   modoEdicion.value = false
   grupoEditando.value = null
@@ -516,7 +627,7 @@ const abrirFormularioNuevo = () => {
     abreviatura: '',
     grado: '',
     id_division: '',
-    id_turno: '',
+    id_turno: turnoFiltroSeleccionado.value !== 'todos' ? Number(turnoFiltroSeleccionado.value) : '',
     tutor_id: '',
     color_identificador: '#88B7F3'
   }
@@ -529,10 +640,10 @@ const editarGrupo = (grupo) => {
   formGrupo.value = {
     nombre: grupo.nombre || '',
     abreviatura: grupo.abreviatura || '',
-    grado: String(grupo.grado || ''),        
-    id_division: grupo.id_division || grupo.division?.id || '',
-    id_turno: grupo.id_turno || grupo.turno?.id || '',
-    tutor_id: grupo.tutor_id || grupo.tutor?.id || '',
+    grado: grupo.grado ?? '',
+    id_division: grupo.id_division ?? grupo.division?.id ?? '',
+    id_turno: grupo.id_turno ?? grupo.turno?.id ?? '',
+    tutor_id: grupo.tutor_id ?? grupo.tutor?.id ?? '',
     color_identificador: grupo.color_identificador || '#88B7F3'
   }
   mostrarFormulario.value = true
@@ -541,9 +652,9 @@ const editarGrupo = (grupo) => {
 const guardarGrupo = async () => {
   const nombreTrim = formGrupo.value.nombre.trim().toLowerCase()
   const duplicado = grupos.value.some(g => {
-    const mismoNombre = g.nombre.trim().toLowerCase() === nombreTrim
+    const mismoNombre = (g.nombre || '').trim().toLowerCase() === nombreTrim
     if (modoEdicion.value) {
-      return mismoNombre && g.id !== grupoEditando.value
+      return mismoNombre && Number(g.id) !== Number(grupoEditando.value)
     }
     return mismoNombre
   })
@@ -555,12 +666,21 @@ const guardarGrupo = async () => {
 
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
+  const payload = {
+    nombre: formGrupo.value.nombre.trim(),
+    abreviatura: formGrupo.value.abreviatura.trim().toUpperCase(),
+    grado: Number(formGrupo.value.grado),
+    id_division: Number(formGrupo.value.id_division),
+    id_turno: Number(formGrupo.value.id_turno),
+    tutor_id: Number(formGrupo.value.tutor_id),
+    color_identificador: formGrupo.value.color_identificador
+  }
+
   try {
-    formGrupo.value.grado = String(formGrupo.value.grado)
     if (eraEdicion) {
-      await axios.patch(`${API_GRUPOS}/${grupoEditando.value}`, formGrupo.value)
+      await axios.patch(`${API_GRUPOS}/${grupoEditando.value}`, payload)
     } else {
-      await axios.post(API_GRUPOS, formGrupo.value)
+      await axios.post(API_GRUPOS, payload)
     }
     cerrarFormulario()
     alertaExito(eraEdicion ? 'Actualizado' : 'Agregado')
@@ -647,11 +767,15 @@ onMounted(async () => {
 .tab { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: none; background: transparent; border-radius: 6px; font-size: 0.85rem; font-weight: 500; color: var(--text-muted); cursor: pointer; transition: all 0.15s ease; font-family: inherit; white-space: nowrap; }
 .tab:hover { color: var(--text-main); }
 .tab.active { background: var(--bg-card); color: var(--text-main); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); font-weight: 600; }
+.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; background: #dbeafe; color: #1e40af; font-size: 0.7rem; font-weight: 700; border-radius: 5px; font-variant-numeric: tabular-nums; }
+[data-theme="dark"] .tab-count { background: #1e3a8a; color: #bfdbfe; }
+.tab.active .tab-count { background: rgba(58, 190, 249, 0.15); color: #0284c7; }
+[data-theme="dark"] .tab.active .tab-count { background: rgba(58, 190, 249, 0.3); color: #7dd3fc; }
 
 .toolbar-actions { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
 
 .btn-icon {
@@ -733,6 +857,7 @@ onMounted(async () => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ============ LOADING ============ */
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }
@@ -775,10 +900,11 @@ onMounted(async () => {
   .form-grid { grid-template-columns: 1fr; }
   .header-text h1 { font-size: 1.5rem; }
   .toolbar { flex-direction: column; align-items: stretch; }
-  .toolbar-actions { justify-content: flex-end; }
+  .toolbar-actions { justify-content: flex-end; flex-wrap: wrap; }
   .tabla th:nth-child(3),
   .tabla td:nth-child(3) { display: none; }
   .tabla th, .tabla td { padding: 12px 14px; }
+  .acciones { opacity: 1; }
   .pagination { flex-direction: column; align-items: stretch; }
   .pagination-controls { justify-content: center; }
 }

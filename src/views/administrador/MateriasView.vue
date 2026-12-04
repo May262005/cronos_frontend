@@ -18,7 +18,7 @@
             <span class="dot"></span> GESTIÓN CURRICULAR
           </div>
           <h1>Directorio de Asignaturas</h1>
-          <p>Administración de materias y planes de estudio</p>
+          <p>{{ materiasFiltradas.length }} {{ materiasFiltradas.length === 1 ? 'asignatura' : 'asignaturas' }} · Administración de materias y planes de estudio</p>
         </div>
         <div class="header-spacer"></div>
       </div>
@@ -27,30 +27,49 @@
       <div class="toolbar">
         <div class="tabs">
           <button
-            @click="tipoFiltro = 'todos'"
+            type="button"
+            @click="cambiarTipoFiltro('todos')"
             :class="['tab', { active: tipoFiltro === 'todos' }]"
           >
             <i class="fas fa-book"></i>
             <span>Todas</span>
+            <span class="tab-count">{{ contarPorTipo('todos') }}</span>
           </button>
           <button
-            @click="tipoFiltro = 'tronco_comun'"
+            type="button"
+            @click="cambiarTipoFiltro('tronco_comun')"
             :class="['tab', { active: tipoFiltro === 'tronco_comun' }]"
           >
             <i class="fas fa-layer-group"></i>
             <span>Tronco Común</span>
+            <span class="tab-count">{{ contarPorTipo('tronco_comun') }}</span>
           </button>
           <button
-            @click="tipoFiltro = 'especialidad'"
+            type="button"
+            @click="cambiarTipoFiltro('especialidad')"
             :class="['tab', { active: tipoFiltro === 'especialidad' }]"
           >
             <i class="fas fa-star"></i>
             <span>Especialidad</span>
+            <span class="tab-count">{{ contarPorTipo('especialidad') }}</span>
           </button>
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-primary" @click="abrirFormularioNuevo">
+          <button type="button" class="btn-icon" title="Descargar plantilla" @click="descargarPlantilla">
+            <i class="fas fa-download"></i>
+          </button>
+          <button type="button" class="btn-icon" title="Importar Excel" @click="triggerFileInput">
+            <i class="fas fa-file-arrow-up"></i>
+          </button>
+          <input
+            type="file"
+            ref="fileInputRef"
+            style="display: none"
+            accept=".xlsx, .xls, .csv"
+            @change="procesarArchivoExcel"
+          />
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
             <i class="fas fa-plus"></i> Nueva Materia
           </button>
         </div>
@@ -65,7 +84,7 @@
           type="text"
           placeholder="Buscar por nombre, abreviatura o división…"
         />
-        <button v-if="terminoBusqueda" @click="limpiarBusqueda" class="clear-search">
+        <button v-if="terminoBusqueda" type="button" @click="limpiarBusqueda" class="clear-search">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -90,10 +109,10 @@
           </thead>
           <tbody>
             <tr v-for="materia in materiasPaginadas" :key="materia.id">
-              <td>
+              <td data-label="Asignatura">
                 <div class="persona">
                   <div class="avatar" :style="{ backgroundColor: materia.color_identificador || '#3ABEF9' }">
-                    {{ materia.nombre.charAt(0).toUpperCase() }}
+                    {{ (materia.nombre || '?').charAt(0).toUpperCase() }}
                   </div>
                   <div class="persona-info">
                     <span class="persona-nombre">{{ materia.nombre }}</span>
@@ -101,27 +120,31 @@
                   </div>
                 </div>
               </td>
-              <td>
+              <td data-label="Tipo">
                 <span :class="['chip', materia.tipo === 'especialidad' ? 'chip-psi' : 'chip-division']">
                   <i :class="materia.tipo === 'especialidad' ? 'fas fa-star' : 'fas fa-layer-group'"></i>
                   {{ materia.tipo === 'especialidad' ? 'Especialidad' : 'Tronco común' }}
                 </span>
               </td>
-              <td>
-                <span v-if="materia.divisiones && materia.divisiones.length > 0" class="chip chip-prof" :title="materia.divisiones.map(d => d.nombre).join(', ')">
+              <td data-label="Divisiones">
+                <span
+                  v-if="materia.divisiones && materia.divisiones.length > 0"
+                  class="chip chip-prof"
+                  :title="materia.divisiones.map(d => d.nombre).join(', ')"
+                >
                   {{ materia.divisiones.length }} {{ materia.divisiones.length === 1 ? 'división' : 'divisiones' }}
                 </span>
                 <span v-else class="chip chip-prof">—</span>
               </td>
-              <td>
-                <span class="chip chip-turno">{{ materia.horas_semanales || 0 }} hrs</span>
+              <td data-label="Hrs. Semanales">
+                <span class="chip chip-turno">{{ materia.horas_semanales ?? 0 }} hrs</span>
               </td>
-              <td class="col-acciones">
+              <td data-label="Acciones" class="col-acciones">
                 <div class="acciones">
-                  <button @click="editarMateria(materia)" title="Editar">
+                  <button type="button" @click="editarMateria(materia)" title="Editar">
                     <i class="fas fa-pen"></i>
                   </button>
-                  <button @click="eliminarMateria(materia.id)" title="Eliminar" class="danger">
+                  <button type="button" @click="eliminarMateria(materia.id)" title="Eliminar" class="danger">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -151,24 +174,24 @@
               </select>
             </label>
 
-            <button class="page-btn" :disabled="paginaActual === 1" @click="paginaActual = 1" title="Primera">
+            <button type="button" class="page-btn" :disabled="paginaActual === 1" @click="paginaActual = 1" title="Primera">
               <i class="fas fa-angle-double-left"></i>
             </button>
-            <button class="page-btn" :disabled="paginaActual === 1" @click="paginaActual--" title="Anterior">
+            <button type="button" class="page-btn" :disabled="paginaActual === 1" @click="paginaActual--" title="Anterior">
               <i class="fas fa-angle-left"></i>
             </button>
 
             <template v-for="(p, idx) in paginasVisibles" :key="idx">
               <span v-if="p === '...'" class="page-dots">…</span>
-              <button v-else :class="['page-btn', { active: p === paginaActual }]" @click="paginaActual = p">
+              <button v-else type="button" :class="['page-btn', { active: p === paginaActual }]" @click="paginaActual = p">
                 {{ p }}
               </button>
             </template>
 
-            <button class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual++" title="Siguiente">
+            <button type="button" class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual++" title="Siguiente">
               <i class="fas fa-angle-right"></i>
             </button>
-            <button class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual = totalPaginas" title="Última">
+            <button type="button" class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual = totalPaginas" title="Última">
               <i class="fas fa-angle-double-right"></i>
             </button>
           </div>
@@ -179,11 +202,21 @@
         <div class="empty-icon">
           <i class="fas fa-folder-open"></i>
         </div>
-        <h3>Sin registros aún</h3>
-        <p>No se encontraron asignaturas que coincidan con los criterios de búsqueda.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <h3>{{ terminoBusqueda || tipoFiltro !== 'todos' ? 'Sin coincidencias' : 'Sin registros aún' }}</h3>
+        <p>No se encontraron asignaturas que coincidan con los criterios actuales.</p>
+        <div class="empty-actions">
+          <button
+            v-if="terminoBusqueda || tipoFiltro !== 'todos'"
+            type="button"
+            class="btn-secondary"
+            @click="limpiarFiltros"
+          >
+            <i class="fas fa-rotate-left"></i> Limpiar filtros
+          </button>
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -193,7 +226,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} asignatura</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button type="button" class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -222,10 +255,10 @@
                 <label>Divisiones Académicas (Selecciona una o más)</label>
                 <div class="divisiones-checkbox-grid">
                   <label v-for="division in divisiones" :key="division.id" class="checkbox-card-item">
-                    <input 
-                      type="checkbox" 
-                      :value="division.id" 
-                      v-model="formMateria.division_ids" 
+                    <input
+                      type="checkbox"
+                      :value="division.id"
+                      v-model="formMateria.division_ids"
                     />
                     <span>{{ division.nombre }}</span>
                   </label>
@@ -252,7 +285,12 @@
 
               <div class="field">
                 <label>Duración Máxima por Bloque (hrs) *</label>
-                <input type="number" v-model.number="formMateria.duracion_bloque_horas_max" :min="formMateria.duracion_bloque_horas_min" required />
+                <input
+                  type="number"
+                  v-model.number="formMateria.duracion_bloque_horas_max"
+                  :min="formMateria.duracion_bloque_horas_min || 1"
+                  required
+                />
               </div>
             </div>
 
@@ -293,10 +331,56 @@ const tipoFiltro = ref('todos')
 const terminoBusqueda = ref('')
 const cargando = ref(false)
 const cargandoAccion = ref(false)
+const fileInputRef = ref(null)
 
 /* ============ PAGINACIÓN ============ */
 const paginaActual = ref(1)
 const porPagina = ref(15)
+
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const normalizarMateria = (m) => ({
+  ...m,
+  color_identificador: m.color_identificador ?? m.colorIdentificador ?? '#88B7F3',
+  horas_semanales: Number(m.horas_semanales ?? m.horasSemanales ?? 0),
+  duracion_bloque_horas_min: Number(m.duracion_bloque_horas_min ?? m.duracionBloqueHorasMin ?? 1),
+  duracion_bloque_horas_max: Number(m.duracion_bloque_horas_max ?? m.duracionBloqueHorasMax ?? 2),
+})
+
+const escapeHtml = (valor) =>
+  String(valor ?? '')
+    .replace(/&/g, String.fromCharCode(38) + 'amp;')
+    .replace(/</g, String.fromCharCode(38) + 'lt;')
+    .replace(/>/g, String.fromCharCode(38) + 'gt;')
+    .replace(/"/g, String.fromCharCode(38) + 'quot;')
+    .replace(/'/g, String.fromCharCode(38) + '#39;')
+
+const contarPorTipo = (key) => {
+  if (key === 'todos') return materias.value.length
+  return materias.value.filter(m => m.tipo === key).length
+}
+
+const cambiarTipoFiltro = (key) => {
+  tipoFiltro.value = key
+  paginaActual.value = 1
+}
+
+const limpiarBusqueda = () => {
+  terminoBusqueda.value = ''
+  paginaActual.value = 1
+}
+
+const limpiarFiltros = () => {
+  terminoBusqueda.value = ''
+  tipoFiltro.value = 'todos'
+  paginaActual.value = 1
+}
 
 /* ============ SWAL ============ */
 const swalBase = {
@@ -356,7 +440,7 @@ const materiasFiltradas = computed(() => {
     filtradas = filtradas.filter(m => {
       const nombreMatch = m.nombre?.toLowerCase().includes(q)
       const abrevMatch = m.abreviatura?.toLowerCase().includes(q)
-      const divisionMatch = m.divisiones?.some(d => d.nombre.toLowerCase().includes(q))
+      const divisionMatch = m.divisiones?.some(d => d.nombre?.toLowerCase().includes(q))
       return nombreMatch || abrevMatch || divisionMatch
     })
   }
@@ -405,17 +489,12 @@ watch([totalPaginas, porPagina], () => {
   }
 })
 
-const limpiarBusqueda = () => {
-  terminoBusqueda.value = ''
-  paginaActual.value = 1
-}
-
 /* ============ API ============ */
 const obtenerMaterias = async () => {
   cargando.value = true
   try {
-    const res = await axios.get(API_URL)
-    materias.value = res.data
+    const res = await axios.get(API_URL, { params: { _t: Date.now() } })
+    materias.value = extraerArreglo(res.data).map(normalizarMateria)
   } catch (error) {
     console.error(error)
     await alertaError('No se pudieron cargar las materias')
@@ -427,20 +506,114 @@ const obtenerMaterias = async () => {
 const obtenerDivisiones = async () => {
   try {
     const res = await axios.get(API_DIVISIONES)
-    divisiones.value = res.data
+    divisiones.value = extraerArreglo(res.data)
   } catch (error) {
-    console.warn('No se pudieron cargar las divisiones')
+    console.warn('No se pudieron cargar las divisiones:', error)
   }
 }
 
-/* ============ ACCIONES ============ */
+/* ============ PLANTILLA E IMPORTACIÓN EXCEL ============ */
+const triggerFileInput = () => fileInputRef.value?.click()
+
+const descargarPlantilla = async () => {
+  cargandoAccion.value = true
+  try {
+    const res = await axios.get(`${API_URL}/plantilla`, { responseType: 'blob' })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'plantilla_asignaturas.xlsx'
+    a.click()
+    URL.revokeObjectURL(url)
+    alertaExito('Plantilla descargada')
+  } catch (error) {
+    await alertaError(mensajeDeError(error, 'No se pudo descargar la plantilla'))
+  } finally {
+    cargandoAccion.value = false
+  }
+}
+
+const procesarArchivoExcel = async (event) => {
+  const archivo = event.target.files?.[0]
+  if (!archivo) return
+  const fd = new FormData()
+  fd.append('file', archivo)
+  cargandoAccion.value = true
+
+  try {
+    const res = await axios.post(`${API_URL}/importar`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    const info = res.data?.data ?? res.data ?? {}
+    const detallesErrores = Array.isArray(info.detallesErrores) ? info.detallesErrores : []
+
+    let htmlErrores = ''
+    if (detallesErrores.length > 0) {
+      htmlErrores = `
+        <div style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 15px; max-height: 250px; overflow-y: auto;">
+          <h4 style="color: #ef4444; margin-bottom: 10px; font-size: 0.9rem; text-align: left;">Registros fallidos (${detallesErrores.length}):</h4>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left;">
+            <thead>
+              <tr style="background: var(--bg-hover); color: var(--text-muted);">
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Fila</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Asignatura</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Abreviatura</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Motivo</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detallesErrores.map(err => `
+                <tr>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-muted);">${escapeHtml(err.fila)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main); font-weight: 500;">${escapeHtml(err.nombre)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main);">${escapeHtml(err.abreviatura)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: #ef4444;">${escapeHtml(err.motivo)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `
+    }
+
+    const filasLeidas = info.totalFilasLeidas ?? info.total ?? 0
+    const insertados = info.totalInsertados ?? info.insertados ?? 0
+    const duplicados = info.omitidosPorDuplicado ?? info.duplicados ?? 0
+    const invalidos = info.omitidosPorDatosInvalidos ?? info.invalidos ?? detallesErrores.length
+
+    await Swal.fire({
+      ...swalBase,
+      icon: detallesErrores.length > 0 ? 'warning' : 'success',
+      title: 'Resumen de importación',
+      html: `
+        <div style="text-align:left; font-size:0.93rem; line-height:1.9;">
+          <p>Filas leídas: <b>${escapeHtml(filasLeidas)}</b></p>
+          <p>Agregados con éxito: <b style="color: #16a34a;">${escapeHtml(insertados)}</b></p>
+          <p>Duplicados omitidos: <b>${escapeHtml(duplicados)}</b></p>
+          <p>Inválidos: <b style="color: #ef4444;">${escapeHtml(invalidos)}</b></p>
+          ${htmlErrores}
+        </div>
+      `,
+      confirmButtonText: 'Entendido',
+      width: '650px',
+    })
+    await obtenerMaterias()
+  } catch (error) {
+    await alertaError(mensajeDeError(error, 'No se pudo procesar el archivo.'), 'Error de importación')
+  } finally {
+    cargandoAccion.value = false
+    event.target.value = ''
+  }
+}
+
+/* ============ ACCIONES CRUD ============ */
 const abrirFormularioNuevo = () => {
   modoEdicion.value = false
   materiaEditando.value = null
   formMateria.value = {
     nombre: '',
     abreviatura: '',
-    tipo: '',
+    tipo: tipoFiltro.value === 'especialidad' || tipoFiltro.value === 'tronco_comun' ? tipoFiltro.value : '',
     division_ids: [],
     color_identificador: '#88B7F3',
     horas_semanales: 0,
@@ -458,22 +631,52 @@ const editarMateria = (materia) => {
     abreviatura: materia.abreviatura || '',
     tipo: materia.tipo || '',
     division_ids: materia.divisiones ? materia.divisiones.map(d => d.id) : [],
-    color_identificador: materia.color_identificador || '#88B7F3',
-    horas_semanales: materia.horas_semanales || 0,
-    duracion_bloque_horas_min: materia.duracion_bloque_horas_min || 1,
-    duracion_bloque_horas_max: materia.duracion_bloque_horas_max || 2
+    color_identificador: materia.color_identificador ?? materia.colorIdentificador ?? '#88B7F3',
+    horas_semanales: Number(materia.horas_semanales ?? materia.horasSemanales ?? 0),
+    duracion_bloque_horas_min: Number(materia.duracion_bloque_horas_min ?? materia.duracionBloqueHorasMin ?? 1),
+    duracion_bloque_horas_max: Number(materia.duracion_bloque_horas_max ?? materia.duracionBloqueHorasMax ?? 2)
   }
   mostrarFormulario.value = true
 }
 
 const guardarMateria = async () => {
+  const minBloque = Number(formMateria.value.duracion_bloque_horas_min) || 1
+  const maxBloque = Number(formMateria.value.duracion_bloque_horas_max) || minBloque
+
+  if (maxBloque < minBloque) {
+    await alertaError('La duración máxima por bloque no puede ser menor que la mínima.')
+    return
+  }
+
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
+  const idEditado = materiaEditando.value
+  const payload = {
+    nombre: formMateria.value.nombre.trim(),
+    abreviatura: formMateria.value.abreviatura.trim().toUpperCase(),
+    tipo: formMateria.value.tipo,
+    division_ids: formMateria.value.division_ids.map(id => Number(id)),
+    color_identificador: formMateria.value.color_identificador,
+    horas_semanales: Number(formMateria.value.horas_semanales) || 0,
+    duracion_bloque_horas_min: minBloque,
+    duracion_bloque_horas_max: maxBloque
+  }
+
   try {
     if (eraEdicion) {
-      await axios.patch(`${API_URL}/${materiaEditando.value}`, formMateria.value)
+      const res = await axios.patch(`${API_URL}/${idEditado}`, payload)
+      const actualizada = res.data?.data ?? res.data
+      materias.value = materias.value.map(m =>
+        m.id === idEditado
+          ? normalizarMateria({
+              ...m,
+              ...payload,
+              ...(typeof actualizada === 'object' && actualizada !== null ? actualizada : {}),
+            })
+          : m
+      )
     } else {
-      await axios.post(API_URL, formMateria.value)
+      await axios.post(API_URL, payload)
     }
     cerrarFormulario()
     alertaExito(eraEdicion ? 'Actualizado' : 'Agregado')
@@ -556,15 +759,25 @@ onMounted(async () => {
   margin-bottom: 16px; flex-wrap: wrap; box-shadow: var(--shadow-card);
   transition: background-color 0.3s, border-color 0.3s;
 }
-.tabs { display: flex; gap: 2px; padding: 4px; background: var(--bg-tab); border-radius: 9px; }
+.tabs { display: flex; gap: 2px; padding: 4px; background: var(--bg-tab); border-radius: 9px; flex-wrap: wrap; }
 .tab { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: none; background: transparent; border-radius: 6px; font-size: 0.85rem; font-weight: 500; color: var(--text-muted); cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .tab:hover { color: var(--text-main); }
 .tab.active { background: var(--bg-card); color: var(--text-main); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); font-weight: 600; }
+.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; background: #dbeafe; color: #1e40af; font-size: 0.7rem; font-weight: 700; border-radius: 5px; font-variant-numeric: tabular-nums; }
+[data-theme="dark"] .tab-count { background: #1e3a8a; color: #bfdbfe; }
+.tab.active .tab-count { background: rgba(58, 190, 249, 0.15); color: #0284c7; }
+[data-theme="dark"] .tab.active .tab-count { background: rgba(58, 190, 249, 0.3); color: #7dd3fc; }
 
 .toolbar-actions { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
+.btn-icon {
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-muted);
+  border-radius: 8px; cursor: pointer; transition: all 0.15s ease;
+}
+.btn-icon:hover { background: var(--bg-hover); color: #0284c7; border-color: #3ABEF9; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
 
 /* ============ BUSCADOR ============ */
@@ -639,6 +852,7 @@ onMounted(async () => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ============ LOADING ============ */
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }
@@ -690,10 +904,9 @@ onMounted(async () => {
   .form-grid { grid-template-columns: 1fr; }
   .header-text h1 { font-size: 1.5rem; }
   .toolbar { flex-direction: column; align-items: stretch; }
-  .toolbar-actions { justify-content: flex-end; }
-  .tabla th:nth-child(3),
-  .tabla td:nth-child(3) { display: none; }
+  .toolbar-actions { justify-content: flex-end; flex-wrap: wrap; }
   .tabla th, .tabla td { padding: 12px 14px; }
+  .acciones { opacity: 1; }
   .pagination { flex-direction: column; align-items: stretch; }
   .pagination-controls { justify-content: center; }
 }
