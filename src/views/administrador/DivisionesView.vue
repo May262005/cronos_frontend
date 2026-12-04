@@ -18,7 +18,7 @@
             <span class="dot"></span> ORGANIZACIÓN ACADÉMICA
           </div>
           <h1>Directorio de Divisiones</h1>
-          <p>Gestión de facultades y divisiones institucionales</p>
+          <p>{{ divisionesFiltradas.length }} {{ divisionesFiltradas.length === 1 ? 'división' : 'divisiones' }} · Gestión de facultades y divisiones institucionales</p>
         </div>
         <div class="header-spacer"></div>
       </div>
@@ -26,7 +26,7 @@
       <!-- TOOLBAR -->
       <div class="toolbar">
         <div class="tabs">
-          <button class="tab active">
+          <button type="button" class="tab active">
             <i class="fas fa-building"></i>
             <span>Divisiones</span>
             <span class="tab-count">{{ divisiones.length }}</span>
@@ -34,7 +34,20 @@
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-primary" @click="abrirFormularioNuevo">
+          <button type="button" class="btn-icon" title="Descargar plantilla" @click="descargarPlantilla">
+            <i class="fas fa-download"></i>
+          </button>
+          <button type="button" class="btn-icon" title="Importar Excel" @click="triggerFileInput">
+            <i class="fas fa-file-arrow-up"></i>
+          </button>
+          <input
+            type="file"
+            ref="fileInputRef"
+            style="display: none"
+            accept=".xlsx, .xls, .csv"
+            @change="procesarArchivoExcel"
+          />
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
             <i class="fas fa-plus"></i> Nueva División
           </button>
         </div>
@@ -49,7 +62,7 @@
           type="text"
           placeholder="Buscar por nombre o abreviatura…"
         />
-        <button v-if="terminoBusqueda" @click="limpiarBusqueda" class="clear-search">
+        <button v-if="terminoBusqueda" type="button" @click="limpiarBusqueda" class="clear-search">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -72,7 +85,7 @@
           </thead>
           <tbody>
             <tr v-for="division in divisionesPaginadas" :key="division.id">
-              <td>
+              <td data-label="Nombre">
                 <div class="persona">
                   <div class="avatar av-prof" style="border-radius: 10px; background: #0284c7;">
                     <i class="fas fa-building" style="font-size: 0.9rem;"></i>
@@ -83,15 +96,15 @@
                   </div>
                 </div>
               </td>
-              <td>
+              <td data-label="Abreviatura">
                 <span class="chip chip-turno">{{ division.abreviatura || '—' }}</span>
               </td>
-              <td class="col-acciones">
+              <td data-label="Acciones" class="col-acciones">
                 <div class="acciones">
-                  <button @click="editarDivision(division)" title="Editar">
+                  <button type="button" @click="editarDivision(division)" title="Editar">
                     <i class="fas fa-pen"></i>
                   </button>
-                  <button @click="eliminarDivision(division.id)" title="Eliminar" class="danger">
+                  <button type="button" @click="eliminarDivision(division.id)" title="Eliminar" class="danger">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -122,6 +135,7 @@
             </label>
 
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === 1"
               @click="paginaActual = 1"
@@ -130,6 +144,7 @@
               <i class="fas fa-angle-double-left"></i>
             </button>
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === 1"
               @click="paginaActual--"
@@ -142,6 +157,7 @@
               <span v-if="p === '...'" class="page-dots">…</span>
               <button
                 v-else
+                type="button"
                 :class="['page-btn', { active: p === paginaActual }]"
                 @click="paginaActual = p"
               >
@@ -150,6 +166,7 @@
             </template>
 
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === totalPaginas"
               @click="paginaActual++"
@@ -158,6 +175,7 @@
               <i class="fas fa-angle-right"></i>
             </button>
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === totalPaginas"
               @click="paginaActual = totalPaginas"
@@ -173,11 +191,22 @@
         <div class="empty-icon">
           <i class="fas fa-building"></i>
         </div>
-        <h3>Sin registros aún</h3>
-        <p>Comienza agregando tu primera división académica al sistema.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <h3>{{ terminoBusqueda ? 'Sin coincidencias' : 'Sin registros aún' }}</h3>
+        <p>
+          {{
+            terminoBusqueda
+              ? 'No se encontraron divisiones que coincidan con tu búsqueda.'
+              : 'Comienza agregando tu primera división académica al sistema.'
+          }}
+        </p>
+        <div class="empty-actions">
+          <button v-if="terminoBusqueda" type="button" class="btn-secondary" @click="limpiarBusqueda">
+            <i class="fas fa-rotate-left"></i> Limpiar búsqueda
+          </button>
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -187,7 +216,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} división</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button type="button" class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -237,10 +266,27 @@ const divisionEditando = ref(null)
 const terminoBusqueda = ref('')
 const cargando = ref(false)
 const cargandoAccion = ref(false)
+const fileInputRef = ref(null)
 
 /* ============ PAGINACIÓN ============ */
 const paginaActual = ref(1)
 const porPagina = ref(15)
+
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const escapeHtml = (valor) =>
+  String(valor ?? '')
+    .replace(/&/g, String.fromCharCode(38) + 'amp;')
+    .replace(/</g, String.fromCharCode(38) + 'lt;')
+    .replace(/>/g, String.fromCharCode(38) + 'gt;')
+    .replace(/"/g, String.fromCharCode(38) + 'quot;')
+    .replace(/'/g, String.fromCharCode(38) + '#39;')
 
 /* ============ SWAL ============ */
 const swalBase = {
@@ -283,7 +329,7 @@ const formDivision = ref({
 const divisionesFiltradas = computed(() => {
   let filtrados = divisiones.value
   if (terminoBusqueda.value.trim()) {
-    const q = terminoBusqueda.value.toLowerCase()
+    const q = terminoBusqueda.value.toLowerCase().trim()
     filtrados = filtrados.filter(d =>
       d.nombre?.toLowerCase().includes(q) ||
       d.abreviatura?.toLowerCase().includes(q)
@@ -343,7 +389,7 @@ const obtenerDivisiones = async () => {
   cargando.value = true
   try {
     const res = await axios.get(API_URL)
-    divisiones.value = res.data
+    divisiones.value = extraerArreglo(res.data)
   } catch (error) {
     console.error(error)
     await alertaError('No se pudieron cargar las divisiones')
@@ -352,7 +398,101 @@ const obtenerDivisiones = async () => {
   }
 }
 
-/* ============ ACCIONES ============ */
+/* ============ PLANTILLA E IMPORTACIÓN EXCEL ============ */
+const triggerFileInput = () => fileInputRef.value?.click()
+
+const descargarPlantilla = async () => {
+  cargandoAccion.value = true
+  try {
+    const res = await axios.get(`${API_URL}/plantilla`, { responseType: 'blob' })
+    const url = URL.createObjectURL(res.data)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'plantilla_divisiones.xlsx'
+    a.click()
+    URL.revokeObjectURL(url)
+    alertaExito('Plantilla descargada')
+  } catch (error) {
+    await alertaError(mensajeDeError(error, 'No se pudo descargar la plantilla'))
+  } finally {
+    cargandoAccion.value = false
+  }
+}
+
+const procesarArchivoExcel = async (event) => {
+  const archivo = event.target.files?.[0]
+  if (!archivo) return
+  const fd = new FormData()
+  fd.append('file', archivo)
+  cargandoAccion.value = true
+
+  try {
+    const res = await axios.post(`${API_URL}/importar`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    const info = res.data?.data ?? res.data ?? {}
+    const detallesErrores = Array.isArray(info.detallesErrores) ? info.detallesErrores : []
+
+    let htmlErrores = ''
+    if (detallesErrores.length > 0) {
+      htmlErrores = `
+        <div style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 15px; max-height: 250px; overflow-y: auto;">
+          <h4 style="color: #ef4444; margin-bottom: 10px; font-size: 0.9rem; text-align: left;">Registros fallidos (${detallesErrores.length}):</h4>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; text-align: left;">
+            <thead>
+              <tr style="background: var(--bg-hover); color: var(--text-muted);">
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Fila</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">División</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Abreviatura</th>
+                <th style="padding: 8px; border: 1px solid var(--border-color);">Motivo</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${detallesErrores.map(err => `
+                <tr>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-muted);">${escapeHtml(err.fila)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main); font-weight: 500;">${escapeHtml(err.nombre)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: var(--text-main);">${escapeHtml(err.abreviatura)}</td>
+                  <td style="padding: 8px; border: 1px solid var(--border-color); color: #ef4444;">${escapeHtml(err.motivo)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `
+    }
+
+    const filasLeidas = info.totalFilasLeidas ?? info.total ?? 0
+    const insertados = info.totalInsertados ?? info.insertados ?? 0
+    const duplicados = info.omitidosPorDuplicado ?? info.duplicados ?? 0
+    const invalidos = info.omitidosPorDatosInvalidos ?? info.invalidos ?? detallesErrores.length
+
+    await Swal.fire({
+      ...swalBase,
+      icon: detallesErrores.length > 0 ? 'warning' : 'success',
+      title: 'Resumen de importación',
+      html: `
+        <div style="text-align:left; font-size:0.93rem; line-height:1.9;">
+          <p>Filas leídas: <b>${escapeHtml(filasLeidas)}</b></p>
+          <p>Agregados con éxito: <b style="color: #16a34a;">${escapeHtml(insertados)}</b></p>
+          <p>Duplicados omitidos: <b>${escapeHtml(duplicados)}</b></p>
+          <p>Inválidos: <b style="color: #ef4444;">${escapeHtml(invalidos)}</b></p>
+          ${htmlErrores}
+        </div>
+      `,
+      confirmButtonText: 'Entendido',
+      width: '650px',
+    })
+    await obtenerDivisiones()
+  } catch (error) {
+    await alertaError(mensajeDeError(error, 'No se pudo procesar el archivo.'), 'Error de importación')
+  } finally {
+    cargandoAccion.value = false
+    event.target.value = ''
+  }
+}
+
+/* ============ ACCIONES CRUD ============ */
 const abrirFormularioNuevo = () => {
   modoEdicion.value = false
   divisionEditando.value = null
@@ -376,11 +516,16 @@ const editarDivision = (division) => {
 const guardarDivision = async () => {
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
+  const payload = {
+    nombre: formDivision.value.nombre.trim(),
+    abreviatura: formDivision.value.abreviatura.trim().toUpperCase()
+  }
+
   try {
     if (eraEdicion) {
-      await axios.patch(`${API_URL}/${divisionEditando.value}`, formDivision.value)
+      await axios.patch(`${API_URL}/${divisionEditando.value}`, payload)
     } else {
-      await axios.post(API_URL, formDivision.value)
+      await axios.post(API_URL, payload)
     }
     cerrarFormulario()
     alertaExito(eraEdicion ? 'Actualizado' : 'Agregado')
@@ -474,9 +619,15 @@ onMounted(() => {
 [data-theme="dark"] .tab.active .tab-count { background: rgba(58, 190, 249, 0.3); color: #7dd3fc; }
 
 .toolbar-actions { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
+.btn-icon {
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-muted);
+  border-radius: 8px; cursor: pointer; transition: all 0.15s ease;
+}
+.btn-icon:hover { background: var(--bg-hover); color: #0284c7; border-color: #3ABEF9; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
 
 /* ============ BUSCADOR ============ */
@@ -495,34 +646,30 @@ onMounted(() => {
 /* ============ TABLA ============ */
 .tabla-wrap {
   background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px;
-  overflow: hidden; box-shadow: var(--shadow-card); transition: background-color 0.3s, border-color 0.3s;
+  overflow-x: auto; -webkit-overflow-scrolling: touch; box-shadow: var(--shadow-card);
+  transition: background-color 0.3s, border-color 0.3s;
 }
 .tabla { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .tabla thead { background: var(--bg-hover); color: var(--text-muted); }
-.tabla th { text-align: left; font-weight: 600; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 14px 20px; border-bottom: 1px solid var(--border-color); }
+.tabla th { text-align: left; font-weight: 600; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 14px 20px; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
 .tabla td { padding: 16px 20px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
 .tabla tbody tr:last-child td { border-bottom: none; }
 .tabla tbody tr { transition: background 0.12s ease; }
 .tabla tbody tr:hover { background: var(--bg-hover); }
 
-.persona { display: flex; align-items: center; gap: 12px; }
+.persona { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; color: #ffffff; flex-shrink: 0; letter-spacing: 0.03em; }
 .av-prof { background: #3ABEF9; }
 
-.persona-info { display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
-.persona-nombre { font-weight: 600; color: var(--text-main); font-size: 0.9rem; }
+.persona-info { display: flex; flex-direction: column; gap: 2px; line-height: 1.3; min-width: 0; }
+.persona-nombre { font-weight: 600; color: var(--text-main); font-size: 0.9rem; overflow-wrap: anywhere; }
 .persona-titulo { font-size: 0.76rem; color: var(--text-muted); }
 
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.chip-division { background: #eff6ff; color: #1d4ed8; }
-[data-theme="dark"] .chip-division { background: #1e3a8a; color: #bfdbfe; }
-.chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #3ABEF9; flex-shrink: 0; }
 .chip-turno { background: #e0f2fe; color: #075985; }
 [data-theme="dark"] .chip-turno { background: #0c4a6e; color: #bae6fd; }
-.chip-prof { background: #f1f5f9; color: #334155; }
-[data-theme="dark"] .chip-prof { background: #334155; color: #e2e8f0; }
 
-.col-acciones { text-align: right; }
+.col-acciones { text-align: right; white-space: nowrap; }
 .acciones { display: inline-flex; gap: 2px; opacity: 0.5; transition: opacity 0.15s ease; }
 .tabla tbody tr:hover .acciones { opacity: 1; }
 .acciones button { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: none; color: var(--text-muted); border-radius: 6px; cursor: pointer; transition: all 0.15s ease; font-size: 0.78rem; }
@@ -550,6 +697,7 @@ onMounted(() => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ============ LOADING ============ */
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }
@@ -584,9 +732,50 @@ onMounted(() => {
   .form-grid { grid-template-columns: 1fr; }
   .header-text h1 { font-size: 1.5rem; }
   .toolbar { flex-direction: column; align-items: stretch; }
-  .toolbar-actions { justify-content: flex-end; }
-  .tabla th, .tabla td { padding: 12px 14px; }
+  .toolbar-actions { justify-content: flex-end; flex-wrap: wrap; }
+  .tabla th, .tabla td { padding: 12px 10px; }
+  .acciones { opacity: 1; flex-shrink: 0; }
+  .chip { max-width: 110px; }
   .pagination { flex-direction: column; align-items: stretch; }
   .pagination-controls { justify-content: center; }
+}
+
+@media (max-width: 520px) {
+  .tabla { min-width: 100%; }
+  .tabla thead { display: none; }
+  .tabla tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .tabla tbody tr:last-child { border-bottom: none; }
+  .tabla td {
+    border-bottom: none;
+    padding: 0;
+  }
+  .tabla td[data-label="Nombre"] {
+    flex: 1 1 100%;
+  }
+  .tabla td[data-label="Abreviatura"] {
+    flex: 0 0 auto;
+  }
+  .tabla td.col-acciones {
+    flex: 0 0 auto;
+    margin-left: auto;
+    text-align: right;
+  }
+  .acciones {
+    gap: 6px;
+  }
+  .acciones button {
+    width: 34px;
+    height: 34px;
+    background: var(--bg-hover);
+    border: 1px solid var(--border-color);
+  }
 }
 </style>

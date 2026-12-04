@@ -10,7 +10,7 @@
     <main class="profesores-main">
       <!-- HEADER -->
       <div class="profesores-header">
-        <button @click="goBack" class="btn-back-icon" title="Volver al Dashboard">
+        <button type="button" @click="goBack" class="btn-back-icon" title="Volver al Dashboard">
           <i class="fas fa-arrow-left"></i>
         </button>
         <div class="header-text">
@@ -18,7 +18,7 @@
             <span class="dot"></span> INFRAESTRUCTURA
           </div>
           <h1>Directorio de Edificios</h1>
-          <p>Gestión de instalaciones y bloques institucionales</p>
+          <p>{{ edificiosFiltrados.length }} {{ edificiosFiltrados.length === 1 ? 'edificio' : 'edificios' }} · Gestión de instalaciones y bloques institucionales</p>
         </div>
         <div class="header-spacer"></div>
       </div>
@@ -26,7 +26,7 @@
       <!-- TOOLBAR -->
       <div class="toolbar">
         <div class="tabs">
-          <button class="tab active">
+          <button type="button" class="tab active">
             <i class="fas fa-building"></i>
             <span>Edificios</span>
             <span class="tab-count">{{ edificios.length }}</span>
@@ -34,7 +34,7 @@
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-primary" @click="abrirFormularioNuevo">
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
             <i class="fas fa-plus"></i> Nuevo Edificio
           </button>
         </div>
@@ -47,9 +47,9 @@
           v-model="terminoBusqueda"
           @input="paginaActual = 1"
           type="text"
-          placeholder="Buscar por nombre, abreviatura o división…"
+          placeholder="Buscar por nombre, abreviatura, tipo o división…"
         />
-        <button v-if="terminoBusqueda" @click="limpiarBusqueda" class="clear-search">
+        <button v-if="terminoBusqueda" type="button" @click="limpiarBusqueda" class="clear-search">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -74,7 +74,7 @@
           </thead>
           <tbody>
             <tr v-for="edificio in edificiosPaginados" :key="edificio.id">
-              <td>
+              <td data-label="Edificio">
                 <div class="persona">
                   <div class="avatar av-prof" style="border-radius: 10px; background: #0284c7;">
                     <i class="fas fa-building" style="font-size: 0.9rem;"></i>
@@ -85,24 +85,24 @@
                   </div>
                 </div>
               </td>
-              <td>
+              <td data-label="Abreviatura">
                 <span class="chip chip-turno">{{ edificio.abreviatura || '—' }}</span>
               </td>
-              <td>
+              <td data-label="Tipo">
                 <span :class="['chip', edificio.tipo === 'especialidad' ? 'chip-psi' : 'chip-division']">
                   <i :class="edificio.tipo === 'especialidad' ? 'fas fa-star' : 'fas fa-layer-group'"></i>
                   {{ edificio.tipo === 'especialidad' ? 'Especialidad' : 'Tronco común' }}
                 </span>
               </td>
-              <td>
-                <span class="chip chip-prof">{{ obtenerNombreDivision(edificio.id_division) }}</span>
+              <td data-label="División">
+                <span class="chip chip-prof">{{ edificio.division?.nombre || obtenerNombreDivision(edificio.id_division ?? edificio.division?.id) }}</span>
               </td>
-              <td class="col-acciones">
+              <td data-label="Acciones" class="col-acciones">
                 <div class="acciones">
-                  <button @click="editarEdificio(edificio)" title="Editar">
+                  <button type="button" @click="editarEdificio(edificio)" title="Editar">
                     <i class="fas fa-pen"></i>
                   </button>
-                  <button @click="eliminarEdificio(edificio.id)" title="Eliminar" class="danger">
+                  <button type="button" @click="eliminarEdificio(edificio.id)" title="Eliminar" class="danger">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -133,6 +133,7 @@
             </label>
 
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === 1"
               @click="paginaActual = 1"
@@ -141,6 +142,7 @@
               <i class="fas fa-angle-double-left"></i>
             </button>
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === 1"
               @click="paginaActual--"
@@ -153,6 +155,7 @@
               <span v-if="p === '...'" class="page-dots">…</span>
               <button
                 v-else
+                type="button"
                 :class="['page-btn', { active: p === paginaActual }]"
                 @click="paginaActual = p"
               >
@@ -161,6 +164,7 @@
             </template>
 
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === totalPaginas"
               @click="paginaActual++"
@@ -169,6 +173,7 @@
               <i class="fas fa-angle-right"></i>
             </button>
             <button
+              type="button"
               class="page-btn"
               :disabled="paginaActual === totalPaginas"
               @click="paginaActual = totalPaginas"
@@ -184,11 +189,22 @@
         <div class="empty-icon">
           <i class="fas fa-building"></i>
         </div>
-        <h3>Sin registros aún</h3>
-        <p>Comienza agregando tu primer edificio al sistema institucional.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <h3>{{ terminoBusqueda ? 'Sin coincidencias' : 'Sin registros aún' }}</h3>
+        <p>
+          {{
+            terminoBusqueda
+              ? 'No se encontraron edificios que coincidan con tu búsqueda.'
+              : 'Comienza agregando tu primer edificio al sistema institucional.'
+          }}
+        </p>
+        <div class="empty-actions">
+          <button v-if="terminoBusqueda" type="button" class="btn-secondary" @click="limpiarBusqueda">
+            <i class="fas fa-rotate-left"></i> Limpiar búsqueda
+          </button>
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -198,7 +214,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} edificio</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button type="button" class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -275,6 +291,23 @@ const cargandoAccion = ref(false)
 const paginaActual = ref(1)
 const porPagina = ref(15)
 
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const obtenerNombreDivision = (id_division) => {
+  if (!id_division) return '—'
+  const division = divisiones.value.find(d => Number(d.id) === Number(id_division))
+  return division ? division.nombre : '—'
+}
+
+const obtenerEtiquetaTipo = (tipo) =>
+  tipo === 'especialidad' ? 'especialidad' : 'tronco común'
+
 /* ============ SWAL ============ */
 const swalBase = {
   position: 'center',
@@ -318,12 +351,17 @@ const formEdificio = ref({
 const edificiosFiltrados = computed(() => {
   let filtrados = edificios.value
   if (terminoBusqueda.value.trim()) {
-    const q = terminoBusqueda.value.toLowerCase()
-    filtrados = filtrados.filter(e =>
-      e.nombre?.toLowerCase().includes(q) ||
-      e.abreviatura?.toLowerCase().includes(q) ||
-      obtenerNombreDivision(e.id_division).toLowerCase().includes(q)
-    )
+    const q = terminoBusqueda.value.toLowerCase().trim()
+    filtrados = filtrados.filter(e => {
+      const nombreDiv = e.division?.nombre || obtenerNombreDivision(e.id_division ?? e.division?.id)
+      const etiquetaTipo = obtenerEtiquetaTipo(e.tipo)
+      return (
+        e.nombre?.toLowerCase().includes(q) ||
+        e.abreviatura?.toLowerCase().includes(q) ||
+        nombreDiv.toLowerCase().includes(q) ||
+        etiquetaTipo.includes(q)
+      )
+    })
   }
   return filtrados
 })
@@ -374,18 +412,12 @@ const limpiarBusqueda = () => {
   paginaActual.value = 1
 }
 
-/* ============ HELPERS ============ */
-const obtenerNombreDivision = (id_division) => {
-  const division = divisiones.value.find(d => d.id === id_division)
-  return division ? division.nombre : '—'
-}
-
 /* ============ API ============ */
 const obtenerEdificios = async () => {
   cargando.value = true
   try {
     const res = await axios.get(API_EDIFICIOS)
-    edificios.value = res.data
+    edificios.value = extraerArreglo(res.data)
   } catch (error) {
     console.error(error)
     await alertaError('No se pudieron cargar los edificios')
@@ -397,10 +429,9 @@ const obtenerEdificios = async () => {
 const obtenerDivisiones = async () => {
   try {
     const res = await axios.get(API_DIVISIONES)
-    divisiones.value = res.data
+    divisiones.value = extraerArreglo(res.data)
   } catch (error) {
-    console.error(error)
-    console.warn('No se pudieron cargar las divisiones')
+    console.warn('No se pudieron cargar las divisiones:', error)
   }
 }
 
@@ -424,7 +455,7 @@ const editarEdificio = (edificio) => {
     nombre: edificio.nombre || '',
     abreviatura: edificio.abreviatura || '',
     tipo: edificio.tipo || '',
-    id_division: edificio.id_division || ''
+    id_division: edificio.id_division ?? edificio.division?.id ?? ''
   }
   mostrarFormulario.value = true
 }
@@ -432,11 +463,18 @@ const editarEdificio = (edificio) => {
 const guardarEdificio = async () => {
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
+  const payload = {
+    nombre: formEdificio.value.nombre.trim(),
+    abreviatura: formEdificio.value.abreviatura.trim().toUpperCase(),
+    tipo: formEdificio.value.tipo,
+    id_division: Number(formEdificio.value.id_division)
+  }
+
   try {
     if (eraEdicion) {
-      await axios.patch(`${API_EDIFICIOS}/${edificioEditando.value}`, formEdificio.value)
+      await axios.patch(`${API_EDIFICIOS}/${edificioEditando.value}`, payload)
     } else {
-      await axios.post(API_EDIFICIOS, formEdificio.value)
+      await axios.post(API_EDIFICIOS, payload)
     }
     cerrarFormulario()
     alertaExito(eraEdicion ? 'Actualizado' : 'Agregado')
@@ -533,7 +571,7 @@ onMounted(async () => {
 .toolbar-actions { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
 
 /* ============ BUSCADOR ============ */
@@ -573,12 +611,11 @@ onMounted(async () => {
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .chip-division { background: #eff6ff; color: #1d4ed8; }
 [data-theme="dark"] .chip-division { background: #1e3a8a; color: #bfdbfe; }
-.chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #3ABEF9; flex-shrink: 0; }
 .chip-turno { background: #e0f2fe; color: #075985; }
 [data-theme="dark"] .chip-turno { background: #0c4a6e; color: #bae6fd; }
 .chip-prof { background: #f1f5f9; color: #334155; }
 [data-theme="dark"] .chip-prof { background: #334155; color: #e2e8f0; }
-.chip-psi  { background: #dbeafe; color: #1e40af; }
+.chip-psi { background: #dbeafe; color: #1e40af; }
 [data-theme="dark"] .chip-psi { background: #1e3a8a; color: #bfdbfe; }
 
 .col-acciones { text-align: right; }
@@ -609,6 +646,7 @@ onMounted(async () => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ============ LOADING ============ */
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }
@@ -647,6 +685,7 @@ onMounted(async () => {
   .tabla th:nth-child(3),
   .tabla td:nth-child(3) { display: none; }
   .tabla th, .tabla td { padding: 12px 14px; }
+  .acciones { opacity: 1; }
   .pagination { flex-direction: column; align-items: stretch; }
   .pagination-controls { justify-content: center; }
 }

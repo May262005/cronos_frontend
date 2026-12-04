@@ -3,11 +3,12 @@
     <!-- NAVBAR GLOBAL -->
     <nav class="navbar">
       <div class="nav-content">
-        
+
         <!-- BOTÓN HAMBURGUESA -->
-        <button 
-          v-if="isLoggedIn && !esVistaLanding" 
-          class="mobile-menu-btn" 
+        <button
+          v-if="isLoggedIn && !esVistaLanding"
+          type="button"
+          class="mobile-menu-btn"
           @click="toggleMobileMenu"
         >
           <i class="fas fa-bars"></i>
@@ -23,7 +24,7 @@
           <router-link to="/dashboard" class="nav-item" v-if="esAdminOCoordinador">Inicio</router-link>
           <router-link to="/profesor" class="nav-item" v-if="userRol === 'profesor'">Inicio</router-link>
           <router-link to="/alumno" class="nav-item" v-if="userRol === 'estudiante'">Inicio</router-link>
-          
+
           <!-- MENÚS DE ADMIN / COORDINADOR -->
           <template v-if="esAdminOCoordinador">
             <div class="nav-dropdown-wrapper">
@@ -46,6 +47,14 @@
             </div>
 
             <div class="nav-dropdown-wrapper">
+              <span class="nav-item">Horarios <i class="fas fa-chevron-down"></i></span>
+              <div class="dropdown-panel">
+                <router-link to="/horarios-escolares" class="dropdown-link">Horarios escolares</router-link>
+                <router-link to="/horarios-profesor-alumno" class="dropdown-link">Horarios profesor-alumno</router-link>
+              </div>
+            </div>
+
+            <div class="nav-dropdown-wrapper">
               <span class="nav-item">Infraestructura <i class="fas fa-chevron-down"></i></span>
               <div class="dropdown-panel">
                 <router-link to="/edificios" class="dropdown-link">Edificios</router-link>
@@ -57,14 +66,25 @@
 
         <!-- CONTROLES DE USUARIO Y TEMA -->
         <div class="nav-user">
-          <button class="theme-toggle" @click="toggleTheme" :title="isDark ? 'Modo Claro' : 'Modo Oscuro'">
+          <button
+            type="button"
+            class="theme-toggle"
+            @click="toggleTheme"
+            :title="isDark ? 'Modo Claro' : 'Modo Oscuro'"
+          >
             <i :class="isDark ? 'fas fa-sun' : 'fas fa-moon'"></i>
           </button>
 
           <!-- Avatar del usuario -->
           <div v-if="isLoggedIn" class="user-profile" @click="toggleUserMenu">
-            <div class="avatar-circle" :style="userAvatar > 0 ? { backgroundImage: `url(/avatares/${userAvatar}.jpg)` } : {}">
-              <span v-if="!userAvatar || userAvatar === 0">{{ userName.charAt(0).toUpperCase() }}</span>
+            <div class="avatar-circle">
+              <img
+                v-if="Number(userAvatar) > 0"
+                :src="`/avatares/${Number(userAvatar)}.jpg`"
+                :alt="userName"
+                class="avatar-img"
+              />
+              <span v-else>{{ (userName || 'U').charAt(0).toUpperCase() }}</span>
             </div>
           </div>
         </div>
@@ -79,7 +99,7 @@
     <div :class="['mobile-drawer', { 'is-open': mobileMenuOpen }]">
       <div class="drawer-header">
         <img src="./imagenes/logo.png" alt="Cronos" class="drawer-logo" />
-        <button class="close-drawer-btn" @click="closeMobileMenu">
+        <button type="button" class="close-drawer-btn" @click="closeMobileMenu">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -104,7 +124,7 @@
             <span>Inicio</span>
           </div>
         </router-link>
-        
+
         <!-- Acordeones para Admin/Coordinador -->
         <template v-if="esAdminOCoordinador">
           <div class="drawer-accordion">
@@ -139,6 +159,20 @@
           </div>
 
           <div class="drawer-accordion">
+            <div class="drawer-item" @click="toggleAccordion('horarios')">
+              <div class="item-content">
+                <i class="fas fa-calendar-alt"></i>
+                <span>Horarios</span>
+              </div>
+              <i :class="['fas fa-chevron-down', { 'rotate': openAccordion === 'horarios' }]"></i>
+            </div>
+            <div v-show="openAccordion === 'horarios'" class="drawer-sub-menu">
+              <router-link to="/horarios-escolares" class="drawer-sub-link" @click="closeMobileMenu">Horarios escolares</router-link>
+              <router-link to="/horarios-profesor-alumno" class="drawer-sub-link" @click="closeMobileMenu">Horarios profesor-alumno</router-link>
+            </div>
+          </div>
+
+          <div class="drawer-accordion">
             <div class="drawer-item" @click="toggleAccordion('infra')">
               <div class="item-content">
                 <i class="fas fa-building"></i>
@@ -163,10 +197,10 @@
           <span>{{ textoRol }}</span>
         </div>
         <hr class="dropdown-divider" />
-        <router-link :to="rutaPerfil" class="user-option">
+        <router-link :to="rutaPerfil" class="user-option" @click="closeUserMenu">
           <i class="fas fa-user"></i> Mi Perfil
         </router-link>
-        <button @click="cerrarSesion" class="user-option logout">
+        <button type="button" @click="cerrarSesion" class="user-option logout">
           <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
         </button>
       </div>
@@ -190,12 +224,11 @@ const isDark = ref(false)
 const isLoggedIn = ref(false)
 const userName = ref('Usuario')
 const userRol = ref('')
-const userAvatar = ref('')
+const userAvatar = ref(0)
 
 const mobileMenuOpen = ref(false)
 const openAccordion = ref(null)
 
-// Computados
 const esVistaLanding = computed(() => {
   return route.path === '/' || route.path === '/inicio' || route.path === '/landing' || route.path === '/inicio-sesion'
 })
@@ -220,21 +253,26 @@ const textoRol = computed(() => {
   }
 })
 
+const parseAvatarId = (valor) => {
+  const num = Number(valor)
+  return Number.isFinite(num) && num > 0 ? num : 0
+}
+
 const checkSession = () => {
   const token = localStorage.getItem('access_token')
   const nombre = localStorage.getItem('nombre')
   const rol = localStorage.getItem('rol')
   const avatar = localStorage.getItem('id_avatar')
-  
+
   if (token) {
     isLoggedIn.value = true
     if (nombre) userName.value = nombre
     if (rol) userRol.value = rol
-    if (avatar) userAvatar.value = parseInt(avatar)
+    userAvatar.value = parseAvatarId(avatar)
   } else {
     isLoggedIn.value = false
     userRol.value = ''
-    userAvatar.value = ''
+    userAvatar.value = 0
   }
 }
 
@@ -269,27 +307,28 @@ const toggleAccordion = (menu) => {
 }
 
 const cerrarSesion = () => {
-  localStorage.clear() 
+  localStorage.clear()
   isLoggedIn.value = false
   userRol.value = ''
-  userAvatar.value = ''
+  userAvatar.value = 0
   userMenuOpen.value = false
   closeMobileMenu()
   router.push('/inicio-sesion')
 }
 
-// Escuchar cambios de ruta
 watch(() => route.path, () => {
   checkSession()
   closeMobileMenu()
   closeUserMenu()
 })
 
-// Lógica para escuchar el evento de cambio de avatar en tiempo real
 const actualizarAvatarGlobal = () => {
-  const avatar = localStorage.getItem('id_avatar')
-  if (avatar) {
-    userAvatar.value = parseInt(avatar)
+  userAvatar.value = parseAvatarId(localStorage.getItem('id_avatar'))
+}
+
+const handleStorageChange = (event) => {
+  if (event.key === 'id_avatar' || event.key === 'access_token' || event.key === 'nombre' || event.key === 'rol') {
+    checkSession()
   }
 }
 
@@ -300,25 +339,18 @@ onMounted(() => {
     isDark.value = true
     applyTheme(true)
   }
-  
-  // 👇 Escuchamos el evento personalizado que se disparará desde PerfilView
-  window.addEventListener('avatar-actualizado', actualizarAvatarGlobal)
 
-  // Escuchar cambios en el localStorage para otras pestañas
-  window.addEventListener('storage', (event) => {
-    if (event.key === 'id_avatar' || event.key === 'access_token') {
-      checkSession()
-    }
-  })
+  window.addEventListener('avatar-actualizado', actualizarAvatarGlobal)
+  window.addEventListener('storage', handleStorageChange)
 })
 
 onUnmounted(() => {
   window.removeEventListener('avatar-actualizado', actualizarAvatarGlobal)
+  window.removeEventListener('storage', handleStorageChange)
 })
 </script>
 
 <style scoped>
-/* Tus estilos se mantienen exactamente iguales */
 .app-container {
   min-height: 100vh;
   background-color: var(--bg-body);
@@ -346,7 +378,7 @@ onUnmounted(() => {
   height: 72px;
   display: flex;
   align-items: center;
-  justify-content: space-between; 
+  justify-content: space-between;
   padding: 0 24px;
   position: relative;
 }
@@ -365,8 +397,8 @@ onUnmounted(() => {
 .nav-brand {
   display: flex;
   align-items: center;
-  margin-left: 16px; 
-}  
+  margin-left: 16px;
+}
 
 .nav-logo {
   height: 40px;
@@ -377,11 +409,12 @@ onUnmounted(() => {
 
 .nav-desktop-menu {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .nav-item {
@@ -391,7 +424,7 @@ onUnmounted(() => {
   text-decoration: none;
   cursor: pointer;
   transition: all 0.2s;
-  padding: 10px 16px;
+  padding: 10px 14px;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -415,7 +448,7 @@ onUnmounted(() => {
   border: 1px solid var(--border-color);
   border-radius: 12px;
   box-shadow: var(--shadow-modal);
-  min-width: 200px;
+  min-width: 220px;
   display: none;
   flex-direction: column;
   padding: 8px;
@@ -461,19 +494,25 @@ onUnmounted(() => {
   width: 38px;
   height: 38px;
   background: #1e293b;
-  color: white;
+  color: #ffffff;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
   font-size: 1rem;
+  overflow: hidden;
   transition: background 0.2s;
-  background-size: cover;
-  background-position: center;
-  border: 2px solid transparent; 
+  border: 2px solid transparent;
 }
 [data-theme="dark"] .avatar-circle { background: #3ABEF9; }
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 
 .user-dropdown {
   position: absolute;
@@ -601,32 +640,32 @@ onUnmounted(() => {
 }
 
 .drawer-accordion { display: flex; flex-direction: column; }
-.drawer-accordion .drawer-item i.fa-chevron-down { 
-  font-size: 0.8rem; 
-  transition: transform 0.3s ease; 
+.drawer-accordion .drawer-item i.fa-chevron-down {
+  font-size: 0.8rem;
+  transition: transform 0.3s ease;
   color: var(--text-muted);
 }
 .drawer-accordion .drawer-item i.rotate { transform: rotate(180deg); }
 
-.drawer-sub-menu { 
-  display: flex; 
-  flex-direction: column; 
+.drawer-sub-menu {
+  display: flex;
+  flex-direction: column;
   padding-left: 48px;
   margin-top: 2px;
   margin-bottom: 8px;
 }
-.drawer-sub-link { 
-  padding: 10px 16px; 
-  text-decoration: none; 
-  color: var(--text-muted); 
-  font-size: 0.9rem; 
-  font-weight: 500; 
-  border-radius: 6px; 
+.drawer-sub-link {
+  padding: 10px 16px;
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  border-radius: 6px;
   transition: all 0.2s;
 }
-.drawer-sub-link:hover { 
-  background: var(--bg-hover); 
-  color: var(--text-main); 
+.drawer-sub-link:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
 }
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
@@ -636,7 +675,7 @@ onUnmounted(() => {
   .mobile-menu-btn { display: block; }
   .nav-desktop-menu { display: none; }
   .nav-content { padding: 0 16px; }
-  
+
   .nav-brand { margin-right: auto; }
   .main-content { padding: 20px 16px; }
 }

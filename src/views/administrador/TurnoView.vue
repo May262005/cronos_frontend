@@ -10,7 +10,7 @@
     <main class="profesores-main">
       <!-- HEADER -->
       <div class="profesores-header">
-        <button @click="goBack" class="btn-back-icon" title="Volver al Dashboard">
+        <button type="button" @click="goBack" class="btn-back-icon" title="Volver al Dashboard">
           <i class="fas fa-arrow-left"></i>
         </button>
         <div class="header-text">
@@ -18,7 +18,7 @@
             <span class="dot"></span> HORARIOS INSTITUCIONALES
           </div>
           <h1>Jornadas y Turnos</h1>
-          <p>Gestión de bloques horarios y días de operación</p>
+          <p>{{ turnosFiltrados.length }} {{ turnosFiltrados.length === 1 ? 'turno' : 'turnos' }} · Gestión de bloques horarios y días de operación</p>
         </div>
         <div class="header-spacer"></div>
       </div>
@@ -26,7 +26,7 @@
       <!-- TOOLBAR -->
       <div class="toolbar">
         <div class="tabs">
-          <button class="tab active">
+          <button type="button" class="tab active">
             <i class="fas fa-clock"></i>
             <span>Turnos</span>
             <span class="tab-count">{{ turnos.length }}</span>
@@ -34,7 +34,7 @@
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-primary" @click="abrirFormularioNuevo">
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
             <i class="fas fa-plus"></i> Nuevo Turno
           </button>
         </div>
@@ -47,9 +47,9 @@
           v-model="terminoBusqueda"
           @input="paginaActual = 1"
           type="text"
-          placeholder="Buscar por nombre del turno…"
+          placeholder="Buscar por nombre del turno o día…"
         />
-        <button v-if="terminoBusqueda" @click="limpiarBusqueda" class="clear-search">
+        <button v-if="terminoBusqueda" type="button" @click="limpiarBusqueda" class="clear-search">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -73,7 +73,7 @@
           </thead>
           <tbody>
             <tr v-for="turno in turnosPaginados" :key="turno.id">
-              <td>
+              <td data-label="Turno">
                 <div class="persona">
                   <div class="avatar av-prof">
                     <i class="fas fa-clock" style="font-size: 0.9rem;"></i>
@@ -84,22 +84,22 @@
                   </div>
                 </div>
               </td>
-              <td>
+              <td data-label="Días">
                 <span class="chip chip-division">
                   <i class="fas fa-calendar-week"></i> {{ obtenerNombreDia(turno.dia_inicio) }} al {{ obtenerNombreDia(turno.dia_fin) }}
                 </span>
               </td>
-              <td>
+              <td data-label="Horario">
                 <span class="chip chip-turno">
-                  <i class="far fa-clock"></i> {{ turno.hora_inicio }} - {{ turno.hora_fin }}
+                  <i class="far fa-clock"></i> {{ formatearHora(turno.hora_inicio) }} - {{ formatearHora(turno.hora_fin) }}
                 </span>
               </td>
-              <td class="col-acciones">
+              <td data-label="Acciones" class="col-acciones">
                 <div class="acciones">
-                  <button @click="editarTurno(turno)" title="Editar">
+                  <button type="button" @click="editarTurno(turno)" title="Editar">
                     <i class="fas fa-pen"></i>
                   </button>
-                  <button @click="eliminarTurno(turno.id)" title="Eliminar" class="danger">
+                  <button type="button" @click="eliminarTurno(turno.id)" title="Eliminar" class="danger">
                     <i class="fas fa-trash-alt"></i>
                   </button>
                 </div>
@@ -129,24 +129,24 @@
               </select>
             </label>
 
-            <button class="page-btn" :disabled="paginaActual === 1" @click="paginaActual = 1" title="Primera">
+            <button type="button" class="page-btn" :disabled="paginaActual === 1" @click="paginaActual = 1" title="Primera">
               <i class="fas fa-angle-double-left"></i>
             </button>
-            <button class="page-btn" :disabled="paginaActual === 1" @click="paginaActual--" title="Anterior">
+            <button type="button" class="page-btn" :disabled="paginaActual === 1" @click="paginaActual--" title="Anterior">
               <i class="fas fa-angle-left"></i>
             </button>
 
             <template v-for="(p, idx) in paginasVisibles" :key="idx">
               <span v-if="p === '...'" class="page-dots">…</span>
-              <button v-else :class="['page-btn', { active: p === paginaActual }]" @click="paginaActual = p">
+              <button v-else type="button" :class="['page-btn', { active: p === paginaActual }]" @click="paginaActual = p">
                 {{ p }}
               </button>
             </template>
 
-            <button class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual++" title="Siguiente">
+            <button type="button" class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual++" title="Siguiente">
               <i class="fas fa-angle-right"></i>
             </button>
-            <button class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual = totalPaginas" title="Última">
+            <button type="button" class="page-btn" :disabled="paginaActual === totalPaginas" @click="paginaActual = totalPaginas" title="Última">
               <i class="fas fa-angle-double-right"></i>
             </button>
           </div>
@@ -157,11 +157,22 @@
         <div class="empty-icon">
           <i class="fas fa-clock"></i>
         </div>
-        <h3>Sin registros aún</h3>
-        <p>Comienza agregando tu primer turno institucional al sistema.</p>
-        <button class="btn-primary" @click="abrirFormularioNuevo">
-          <i class="fas fa-plus"></i> Crear el primero
-        </button>
+        <h3>{{ terminoBusqueda ? 'Sin coincidencias' : 'Sin registros aún' }}</h3>
+        <p>
+          {{
+            terminoBusqueda
+              ? 'No se encontraron turnos que coincidan con tu búsqueda.'
+              : 'Comienza agregando tu primer turno institucional al sistema.'
+          }}
+        </p>
+        <div class="empty-actions">
+          <button v-if="terminoBusqueda" type="button" class="btn-secondary" @click="limpiarBusqueda">
+            <i class="fas fa-rotate-left"></i> Limpiar búsqueda
+          </button>
+          <button type="button" class="btn-primary" @click="abrirFormularioNuevo">
+            <i class="fas fa-plus"></i> Crear el primero
+          </button>
+        </div>
       </div>
     </main>
 
@@ -171,7 +182,7 @@
         <div class="modal-header">
           <div class="modal-eyebrow">{{ modoEdicion ? 'EDITAR' : 'NUEVO REGISTRO' }}</div>
           <h2>{{ modoEdicion ? 'Actualizar' : 'Registrar' }} turno</h2>
-          <button class="close-btn" @click="cerrarFormulario">&times;</button>
+          <button type="button" class="close-btn" @click="cerrarFormulario">×</button>
         </div>
 
         <div class="modal-body">
@@ -247,7 +258,7 @@ const diasSemana = {
   6: 'Sábado',
   7: 'Domingo'
 }
-const obtenerNombreDia = (numero) => diasSemana[numero] || '-'
+const obtenerNombreDia = (numero) => diasSemana[Number(numero)] || '-'
 
 /* ============ ESTADO ============ */
 const turnos = ref([])
@@ -261,6 +272,19 @@ const cargandoAccion = ref(false)
 /* ============ PAGINACIÓN ============ */
 const paginaActual = ref(1)
 const porPagina = ref(15)
+
+/* ============ HELPERS ============ */
+const extraerArreglo = (payload) => {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.items)) return payload.items
+  return []
+}
+
+const formatearHora = (hora) => {
+  if (!hora) return '—'
+  return String(hora).slice(0, 5)
+}
 
 /* ============ SWAL ============ */
 const swalBase = {
@@ -306,8 +330,16 @@ const formTurno = ref({
 const turnosFiltrados = computed(() => {
   let filtrados = turnos.value
   if (terminoBusqueda.value.trim()) {
-    const q = terminoBusqueda.value.toLowerCase()
-    filtrados = filtrados.filter(t => t.nombre?.toLowerCase().includes(q))
+    const q = terminoBusqueda.value.toLowerCase().trim()
+    filtrados = filtrados.filter(t => {
+      const diaInicio = obtenerNombreDia(t.dia_inicio).toLowerCase()
+      const diaFin = obtenerNombreDia(t.dia_fin).toLowerCase()
+      return (
+        t.nombre?.toLowerCase().includes(q) ||
+        diaInicio.includes(q) ||
+        diaFin.includes(q)
+      )
+    })
   }
   return filtrados
 })
@@ -363,7 +395,7 @@ const obtenerTurnos = async () => {
   cargando.value = true
   try {
     const res = await axios.get(API_URL)
-    turnos.value = res.data
+    turnos.value = extraerArreglo(res.data)
   } catch (error) {
     console.error(error)
     await alertaError('No se pudieron cargar los turnos')
@@ -390,23 +422,46 @@ const editarTurno = (turno) => {
   modoEdicion.value = true
   turnoEditando.value = turno.id
   formTurno.value = {
-    nombre: turno.nombre,
-    dia_inicio: turno.dia_inicio,
-    dia_fin: turno.dia_fin,
-    hora_inicio: turno.hora_inicio,
-    hora_fin: turno.hora_fin
+    nombre: turno.nombre || '',
+    dia_inicio: turno.dia_inicio ? Number(turno.dia_inicio) : '',
+    dia_fin: turno.dia_fin ? Number(turno.dia_fin) : '',
+    hora_inicio: formatearHora(turno.hora_inicio) === '—' ? '' : formatearHora(turno.hora_inicio),
+    hora_fin: formatearHora(turno.hora_fin) === '—' ? '' : formatearHora(turno.hora_fin)
   }
   mostrarFormulario.value = true
 }
 
 const guardarTurno = async () => {
+  const diaInicio = Number(formTurno.value.dia_inicio)
+  const diaFin = Number(formTurno.value.dia_fin)
+
+  if (diaInicio && diaFin && diaFin < diaInicio) {
+    await alertaError('El día de fin no puede ser anterior al día de inicio.', 'Rango de días inválido')
+    return
+  }
+
+  if (formTurno.value.hora_inicio && formTurno.value.hora_fin) {
+    if (formTurno.value.hora_fin <= formTurno.value.hora_inicio) {
+      await alertaError('La hora de fin debe ser posterior a la hora de inicio.', 'Horario inválido')
+      return
+    }
+  }
+
   cargandoAccion.value = true
   const eraEdicion = modoEdicion.value
+  const payload = {
+    nombre: formTurno.value.nombre.trim(),
+    dia_inicio: diaInicio,
+    dia_fin: diaFin,
+    hora_inicio: formTurno.value.hora_inicio,
+    hora_fin: formTurno.value.hora_fin
+  }
+
   try {
     if (eraEdicion) {
-      await axios.patch(`${API_URL}/${turnoEditando.value}`, formTurno.value)
+      await axios.patch(`${API_URL}/${turnoEditando.value}`, payload)
     } else {
-      await axios.post(API_URL, formTurno.value)
+      await axios.post(API_URL, payload)
     }
     cerrarFormulario()
     alertaExito(eraEdicion ? 'Actualizado' : 'Agregado')
@@ -499,7 +554,7 @@ onMounted(() => {
 .toolbar-actions { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
 .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: #3ABEF9; color: #ffffff; border: 1px solid #3ABEF9; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-primary:hover { background: #0284c7; border-color: #0284c7; }
-.btn-secondary { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
+.btn-secondary { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; font-family: inherit; }
 .btn-secondary:hover { background: var(--bg-hover); color: var(--text-main); border-color: #3ABEF9; }
 
 /* ============ BUSCADOR ============ */
@@ -539,11 +594,8 @@ onMounted(() => {
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .chip-division { background: #eff6ff; color: #1d4ed8; }
 [data-theme="dark"] .chip-division { background: #1e3a8a; color: #bfdbfe; }
-.chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #3ABEF9; flex-shrink: 0; }
 .chip-turno { background: #e0f2fe; color: #075985; }
 [data-theme="dark"] .chip-turno { background: #0c4a6e; color: #bae6fd; }
-.chip-prof { background: #f1f5f9; color: #334155; }
-[data-theme="dark"] .chip-prof { background: #334155; color: #e2e8f0; }
 
 .col-acciones { text-align: right; }
 .acciones { display: inline-flex; gap: 2px; opacity: 0.5; transition: opacity 0.15s ease; }
@@ -573,6 +625,7 @@ onMounted(() => {
 .empty-icon { width: 64px; height: 64px; margin-bottom: 20px; background: var(--bg-hover); border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #3ABEF9; font-size: 1.6rem; }
 .empty-state h3 { font-size: 1.15rem; color: var(--text-main); margin: 0 0 8px; font-weight: 700; }
 .empty-state p { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 24px; max-width: 400px; }
+.empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ============ LOADING ============ */
 .loading-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-muted); font-weight: 500; }
@@ -609,6 +662,7 @@ onMounted(() => {
   .toolbar { flex-direction: column; align-items: stretch; }
   .toolbar-actions { justify-content: flex-end; }
   .tabla th, .tabla td { padding: 12px 14px; }
+  .acciones { opacity: 1; }
   .pagination { flex-direction: column; align-items: stretch; }
   .pagination-controls { justify-content: center; }
 }
